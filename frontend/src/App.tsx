@@ -1,33 +1,80 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import viteLogo from "/vite.svg";
+import React from "react";
+import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import Navbar from "./components/layout/Navbar";
+
+const Home = () => (
+  <div className="p-8">
+    <h1 className="text-2xl font-bold">Strona główna</h1>
+    <p>Witaj w LinkedIn Clone!</p>
+  </div>
+);
+const Feed = () => (
+  <div className="p-8">
+    <h1 className="text-2xl font-bold">Feed</h1>
+    <p>Tutaj będzie lista postów</p>
+  </div>
+);
+const Profile = () => (
+  <div className="p-8">
+    <h1 className="text-2xl font-bold">Profil użytkownika</h1>
+    <p>Twój profil LinkedIn</p>
+  </div>
+);
+const Login = () => (
+  <div className="p-8">
+    <h1 className="text-2xl font-bold">Logowanie</h1>
+    <p>Zaloguj się do swojego konta</p>
+  </div>
+);
+const Network = () => (
+  <div className="p-8">
+    <h1 className="text-2xl font-bold">Moja sieć</h1>
+    <p>Zarządzaj swoją siecią kontaktów</p>
+  </div>
+);
+const Jobs = () => (
+  <div className="p-8">
+    <h1 className="text-2xl font-bold">Praca</h1>
+    <p>Znajdź swoją wymarzoną pracę</p>
+  </div>
+);
+const Messages = () => (
+  <div className="p-8">
+    <h1 className="text-2xl font-bold">Wiadomości</h1>
+    <p>Twoje konwersacje</p>
+  </div>
+);
+const Notifications = () => (
+  <div className="p-8">
+    <h1 className="text-2xl font-bold">Powiadomienia</h1>
+    <p>Ostatnie powiadomienia</p>
+  </div>
+);
+const Premium = () => (
+  <div className="p-8">
+    <h1 className="text-2xl font-bold text-amber-600">LinkedIn Premium</h1>
+    <p>Odkryj wszystkie możliwości Premium</p>
+  </div>
+);
 
 function App() {
-  const [count, setCount] = useState(0);
-
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
+    <Router>
+      <Navbar />
+      <div className="bg-gray-50 min-h-screen">
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/feed" element={<Feed />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/network" element={<Network />} />
+          <Route path="/jobs" element={<Jobs />} />
+          <Route path="/messages" element={<Messages />} />
+          <Route path="/notifications" element={<Notifications />} />
+          <Route path="/premium" element={<Premium />} />
+        </Routes>
       </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
+    </Router>
   );
 }
 
