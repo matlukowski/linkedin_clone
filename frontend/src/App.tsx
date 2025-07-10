@@ -1,11 +1,32 @@
 import React from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import Navbar from "./components/layout/Navbar";
+import FeedComponent from "./components/feed/Feed";
+import CreatePost from "./components/feed/CreatePost";
+import ProfileSidebar from "./components/profile/ProfileSidebar";
+import NewsWidget from "./components/news/NewsWidget";
+import AdsWidget from "./components/ads/AdsWidget";
 
 const Home = () => (
-  <div className="p-8">
-    <h1 className="text-2xl font-bold">Strona główna</h1>
-    <p>Witaj w LinkedIn Clone!</p>
+  <div className="max-w-7xl mx-auto px-4 py-6">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      {/* Lewa kolumna - Profil */}
+      <div className="lg:col-span-3">
+        <ProfileSidebar />
+      </div>
+
+      {/* Środkowa kolumna - Feed */}
+      <div className="lg:col-span-6">
+        <CreatePost />
+        <FeedComponent />
+      </div>
+
+      {/* Prawa kolumna - News i reklamy */}
+      <div className="lg:col-span-3">
+        <NewsWidget />
+        <AdsWidget />
+      </div>
+    </div>
   </div>
 );
 const Feed = () => (
