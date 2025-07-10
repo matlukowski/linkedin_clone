@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
+import { UserButton } from "@clerk/clerk-react";
 
 const Navbar: React.FC = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -149,21 +150,12 @@ const Navbar: React.FC = () => {
             {/* Separator */}
             <div className="w-px h-6 bg-gray-300 hidden lg:block"></div>
 
-            {/* Profil */}
-            <div className="flex flex-col items-center text-gray-600 hover:text-gray-900 transition-colors group cursor-pointer">
-              <div className="w-6 h-6 mb-1 rounded-full bg-gray-300 flex items-center justify-center">
-                <span className="text-xs font-medium text-gray-600">JA</span>
+            {/* Profil - UserButton z Clerk */}
+            <div className="flex flex-col items-center text-gray-600 hover:text-gray-900 transition-colors group">
+              <div className="mb-1">
+                <UserButton afterSignOutUrl="/" />
               </div>
-              <div className="flex items-center">
-                <span className="text-xs font-medium hidden lg:block">Ja</span>
-                <svg
-                  className="w-4 h-4 ml-1 hidden lg:block"
-                  fill="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path d="M7 10l5 5 5-5z" />
-                </svg>
-              </div>
+              <span className="text-xs font-medium hidden lg:block">Ja</span>
             </div>
           </div>
 
@@ -189,6 +181,11 @@ const Navbar: React.FC = () => {
               </svg>
               <div className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full"></div>
             </Link>
+
+            {/* UserButton dla mobile */}
+            <div className="flex items-center">
+              <UserButton afterSignOutUrl="/" />
+            </div>
 
             {/* Hamburger Menu Button */}
             <button
@@ -312,8 +309,8 @@ const Navbar: React.FC = () => {
               <div className="border-t border-gray-200 my-2"></div>
 
               <div className="flex items-center px-3 py-2">
-                <div className="w-8 h-8 rounded-full bg-gray-300 flex items-center justify-center mr-3">
-                  <span className="text-sm font-medium text-gray-600">JA</span>
+                <div className="mr-3">
+                  <UserButton afterSignOutUrl="/" />
                 </div>
                 <span className="text-base font-medium text-gray-600">
                   Mój profil

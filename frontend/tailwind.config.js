@@ -2,15 +2,7 @@
 export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
-    extend: {
-      colors: {
-        linkedin: {
-          blue: "#0077B5",
-          darkblue: "#004182",
-          lightblue: "#E7F3FF",
-        },
-      },
-    },
+    extend: {},
   },
   plugins: [],
 };
