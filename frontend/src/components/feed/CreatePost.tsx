@@ -1,14 +1,21 @@
 import React, { useState } from "react";
+import axios from "axios";
 
-const CreatePost: React.FC = () => {
+const CreatePost: React.FC<{ onPostCreated: () => void }> = ({
+  onPostCreated,
+}) => {
   const [postContent, setPostContent] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (postContent.trim()) {
-      // Tutaj będzie logika wysyłania posta
-      console.log("Nowy post:", postContent);
-      setPostContent("");
+      try {
+        await axios.post("/api/posts", { content: postContent });
+        setPostContent("");
+        onPostCreated(); // powiadom rodzica, że jest nowy post
+      } catch (err) {
+        alert("Błąd podczas publikacji posta");
+      }
     }
   };
 

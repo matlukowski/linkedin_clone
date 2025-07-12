@@ -1,48 +1,29 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import connectDB from "./config/database"; // Import funkcji
+import postRoutes from "./routes/posts";
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-//Middleware
+// Połączenie z bazą danych
+connectDB();
 
+// Middleware
 app.use(cors());
 app.use(express.json());
 
-//Test route
-app.get("/api/test", (req, res) => {
-  res.json({ message: "Backend działa!" });
-});
+// Routes
+app.use("/api/posts", postRoutes);
 
-//get all posts
-app.get("/api/posts", (req, res) => {
-  res.json({
-    posts: [
-      {
-        _id: "1",
-        title: "Post 1",
-        content: "Content 1",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        author: {
-          _id: "1",
-          name: "John Doe",
-        },
-        comments: [
-          {
-            _id: "1",
-            content: "Comment 1",
-            createdAt: new Date(),
-          },
-        ],
-      },
-    ],
-  });
+// Health check
+app.get("/health", (req, res) => {
+  res.json({ status: "Server is running!" });
 });
 
 app.listen(PORT, () => {
-  console.log(`server działa na porcie ${PORT}`);
+  console.log(`🚀 Server running on port ${PORT}`);
 });

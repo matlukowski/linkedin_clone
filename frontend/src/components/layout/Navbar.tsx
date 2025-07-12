@@ -153,9 +153,15 @@ const Navbar: React.FC = () => {
             {/* Profil - UserButton z Clerk */}
             <div className="flex flex-col items-center text-gray-600 hover:text-gray-900 transition-colors group">
               <div className="mb-1">
-                <UserButton afterSignOutUrl="/" />
+                <UserButton
+                  afterSignOutUrl="/"
+                  appearance={{
+                    elements: {
+                      userButtonText: "hidden",
+                    },
+                  }}
+                />
               </div>
-              <span className="text-xs font-medium hidden lg:block">Ja</span>
             </div>
           </div>
 
