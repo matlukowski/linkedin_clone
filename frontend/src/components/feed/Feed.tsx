@@ -2,7 +2,6 @@ import React, { useEffect, useState, useCallback } from "react";
 import Post from "./Post";
 import type { Post as PostType } from "../../types/post";
 import axios from "axios";
-import CreatePost from "./CreatePost";
 
 const Feed: React.FC = () => {
   const [posts, setPosts] = useState<PostType[]>([]);
