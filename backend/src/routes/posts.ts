@@ -57,8 +57,11 @@ router.get("/", async (req, res) => {
           _id: post._id,
           content: post.content,
           createdAt: post.createdAt,
-          likesCount: post.likes.length,
-          isLiked: currentUserId ? post.likes.includes(currentUserId) : false,
+          likesCount: post.likes ? post.likes.length : 0,
+          isLiked:
+            currentUserId && post.likes
+              ? post.likes.includes(currentUserId)
+              : false,
           author: {
             _id: author._id,
             name:
@@ -143,7 +146,7 @@ router.post("/", requireAuth, async (req, res) => {
       _id: populatedPost._id,
       content: populatedPost.content,
       createdAt: populatedPost.createdAt,
-      likesCount: populatedPost.likes.length,
+      likesCount: populatedPost.likes ? populatedPost.likes.length : 0,
       isLiked: false, // Nowy post nigdy nie jest lajkowany przez twórcę
       author: {
         _id: author._id,
@@ -185,6 +188,12 @@ router.post("/:id/like", requireAuth, async (req, res) => {
     }
 
     const userId = user._id as mongoose.Types.ObjectId;
+
+    // Upewnij się, że post.likes istnieje
+    if (!post.likes) {
+      post.likes = [];
+    }
+
     const isLiked = post.likes.includes(userId);
 
     if (isLiked) {
