@@ -1,4 +1,5 @@
 import { Router } from "express";
+import mongoose from "mongoose";
 import Post from "../models/Post";
 import User, { IUser } from "../models/Users";
 import { requireAuth } from "../middleware/auth";
@@ -8,6 +9,23 @@ const router = Router();
 
 // Pobierz wszystkie posty z populowanymi danymi autorów
 router.get("/", async (req, res) => {
+  // Sprawdź czy użytkownik jest uwierzytelniony (opcjonalne dla tej ścieżki)
+  let currentUserId: mongoose.Types.ObjectId | null = null;
+  try {
+    const authHeader = req.headers.authorization;
+    if (authHeader) {
+      const token = authHeader.replace("Bearer ", "");
+      if (token) {
+        const session = await clerkClient.verifyToken(token);
+        const user = await User.findOne({ clerkId: session.sub });
+        if (user) {
+          currentUserId = user._id as mongoose.Types.ObjectId;
+        }
+      }
+    }
+  } catch (error) {
+    // Ignoruj błędy uwierzytelniania - pozwól na przeglądanie bez logowania
+  }
   try {
     const posts = await Post.find()
       .populate("author", "firstName lastName imageUrl email")
@@ -39,7 +57,8 @@ router.get("/", async (req, res) => {
           _id: post._id,
           content: post.content,
           createdAt: post.createdAt,
-          likes: post.likes,
+          likesCount: post.likes.length,
+          isLiked: currentUserId ? post.likes.includes(currentUserId) : false,
           author: {
             _id: author._id,
             name:
@@ -124,7 +143,8 @@ router.post("/", requireAuth, async (req, res) => {
       _id: populatedPost._id,
       content: populatedPost.content,
       createdAt: populatedPost.createdAt,
-      likes: populatedPost.likes,
+      likesCount: populatedPost.likes.length,
+      isLiked: false, // Nowy post nigdy nie jest lajkowany przez twórcę
       author: {
         _id: author._id,
         name:
@@ -139,6 +159,51 @@ router.post("/", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Błąd podczas tworzenia posta:", error);
     res.status(500).json({ error: "Błąd podczas zapisywania posta" });
+  }
+});
+
+// Dodaj/usuń lajk posta (wymaga uwierzytelnienia)
+router.post("/:id/like", requireAuth, async (req, res) => {
+  try {
+    const postId = req.params.id;
+    const clerkUserId = req.userId;
+
+    if (!clerkUserId) {
+      return res.status(401).json({ error: "Brak ID użytkownika" });
+    }
+
+    // Znajdź użytkownika w bazie
+    const user = await User.findOne({ clerkId: clerkUserId });
+    if (!user) {
+      return res.status(404).json({ error: "Użytkownik nie znaleziony" });
+    }
+
+    // Znajdź post
+    const post = await Post.findById(postId);
+    if (!post) {
+      return res.status(404).json({ error: "Post nie znaleziony" });
+    }
+
+    const userId = user._id as mongoose.Types.ObjectId;
+    const isLiked = post.likes.includes(userId);
+
+    if (isLiked) {
+      // Usuń lajk
+      post.likes = post.likes.filter((id) => !id.equals(userId));
+    } else {
+      // Dodaj lajk
+      post.likes.push(userId);
+    }
+
+    await post.save();
+
+    res.json({
+      likesCount: post.likes.length,
+      isLiked: !isLiked,
+    });
+  } catch (error) {
+    console.error("Błąd podczas dodawania/usuwania lajka:", error);
+    res.status(500).json({ error: "Błąd podczas operacji na lajku" });
   }
 });
 
