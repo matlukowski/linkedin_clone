@@ -13,21 +13,44 @@ router.get("/", async (req, res) => {
       .populate("author", "firstName lastName imageUrl email")
       .sort({ createdAt: -1 });
 
-    // Formatuj dane dla frontendu
-    const formattedPosts = posts.map((post) => {
-      const author = post.author as unknown as IUser;
-      return {
-        _id: post._id,
-        content: post.content,
-        createdAt: post.createdAt,
-        likes: post.likes,
-        author: {
-          _id: author._id,
-          name: `${author.firstName} ${author.lastName}`.trim() || author.email,
-          avatarUrl: author.imageUrl,
-        },
-      };
-    });
+    // Opcjonalnie: usuń posty bez autorów z bazy danych (jednorazowa operacja)
+    const postsWithoutAuthors = posts.filter((post) => !post.author);
+    if (postsWithoutAuthors.length > 0) {
+      console.warn(
+        `Znaleziono ${postsWithoutAuthors.length} postów bez autorów. Usuwam...`
+      );
+      const idsToDelete = postsWithoutAuthors.map((post) => post._id);
+      await Post.deleteMany({ _id: { $in: idsToDelete } });
+    }
+
+    // Formatuj dane dla frontendu z zabezpieczeniami
+    const formattedPosts = posts
+      .filter((post) => post.author) // Filtruj posty bez autora
+      .map((post) => {
+        const author = post.author as unknown as IUser;
+
+        // Dodatkowe zabezpieczenie na wypadek gdy author jest null/undefined
+        if (!author) {
+          console.warn(`Post ${post._id} nie ma przypisanego autora`);
+          return null;
+        }
+
+        return {
+          _id: post._id,
+          content: post.content,
+          createdAt: post.createdAt,
+          likes: post.likes,
+          author: {
+            _id: author._id,
+            name:
+              `${author.firstName || ""} ${author.lastName || ""}`.trim() ||
+              author.email ||
+              "Nieznany użytkownik",
+            avatarUrl: author.imageUrl || null,
+          },
+        };
+      })
+      .filter((post) => post !== null); // Usuń null wartości
 
     res.json(formattedPosts);
   } catch (error) {
@@ -90,7 +113,7 @@ router.post("/", requireAuth, async (req, res) => {
       "firstName lastName imageUrl email"
     );
 
-    if (!populatedPost) {
+    if (!populatedPost || !populatedPost.author) {
       return res
         .status(500)
         .json({ error: "Błąd podczas pobierania utworzonego posta" });
@@ -104,8 +127,11 @@ router.post("/", requireAuth, async (req, res) => {
       likes: populatedPost.likes,
       author: {
         _id: author._id,
-        name: `${author.firstName} ${author.lastName}`.trim() || author.email,
-        avatarUrl: author.imageUrl,
+        name:
+          `${author.firstName || ""} ${author.lastName || ""}`.trim() ||
+          author.email ||
+          "Nieznany użytkownik",
+        avatarUrl: author.imageUrl || null,
       },
     };
 
