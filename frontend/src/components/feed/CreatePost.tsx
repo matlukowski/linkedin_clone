@@ -1,31 +1,53 @@
 import React, { useState } from "react";
 import axios from "axios";
 import { useAuth, useUser } from "@clerk/clerk-react";
+import { X } from "lucide-react";
+import ImageUploadModal from "./ImageUploadModal";
 
 const CreatePost: React.FC<{ onPostCreated: () => void }> = ({
   onPostCreated,
 }) => {
   const [postContent, setPostContent] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [showImageModal, setShowImageModal] = useState(false);
   const { getToken } = useAuth();
   const { user } = useUser();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (postContent.trim() && !isSubmitting) {
+    if ((postContent.trim() || selectedImage) && !isSubmitting) {
       setIsSubmitting(true);
       try {
         const token = await getToken();
+        
+        // Convert image to base64 if present
+        let imageData = null;
+        if (selectedImage) {
+          const reader = new FileReader();
+          imageData = await new Promise((resolve) => {
+            reader.onload = () => resolve(reader.result);
+            reader.readAsDataURL(selectedImage);
+          });
+        }
+
         await axios.post(
           "/api/posts",
-          { content: postContent },
+          { 
+            content: postContent,
+            image: imageData 
+          },
           {
             headers: {
               Authorization: `Bearer ${token}`,
             },
           }
         );
+        
         setPostContent("");
+        setSelectedImage(null);
+        setImagePreview(null);
         onPostCreated(); // powiadom rodzica, że jest nowy post
       } catch (err) {
         console.error("Błąd podczas publikacji posta:", err);
@@ -34,6 +56,17 @@ const CreatePost: React.FC<{ onPostCreated: () => void }> = ({
         setIsSubmitting(false);
       }
     }
+  };
+
+  const handleImageSelect = (file: File, preview: string) => {
+    setSelectedImage(file);
+    setImagePreview(preview);
+    setShowImageModal(false);
+  };
+
+  const removeImage = () => {
+    setSelectedImage(null);
+    setImagePreview(null);
   };
 
   // Pobierz dane użytkownika z Clerk
@@ -75,7 +108,24 @@ const CreatePost: React.FC<{ onPostCreated: () => void }> = ({
             disabled={isSubmitting}
           />
 
-          {postContent && (
+          {/* Image Preview */}
+          {imagePreview && (
+            <div className="mt-4 relative">
+              <img
+                src={imagePreview}
+                alt="Podgląd zdjęcia"
+                className="w-full max-h-96 object-contain rounded-lg border"
+              />
+              <button
+                onClick={removeImage}
+                className="absolute top-2 right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
+
+          {(postContent || imagePreview) && (
             <div className="flex justify-end mt-3">
               <button
                 type="submit"
@@ -94,7 +144,10 @@ const CreatePost: React.FC<{ onPostCreated: () => void }> = ({
           <span className="mr-2">🎥</span>
           Wideo
         </button>
-        <button className="flex items-center px-4 py-2 text-gray-600 hover:bg-gray-50 rounded transition-colors">
+        <button 
+          onClick={() => setShowImageModal(true)}
+          className="flex items-center px-4 py-2 text-gray-600 hover:bg-gray-50 rounded transition-colors"
+        >
           <span className="mr-2">📷</span>
           Zdjęcie
         </button>
@@ -103,6 +156,13 @@ const CreatePost: React.FC<{ onPostCreated: () => void }> = ({
           Napisz artykuł
         </button>
       </div>
+
+      {/* Image Upload Modal */}
+      <ImageUploadModal
+        isOpen={showImageModal}
+        onClose={() => setShowImageModal(false)}
+        onImageSelect={handleImageSelect}
+      />
     </div>
   );
 };

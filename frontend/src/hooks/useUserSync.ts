@@ -3,9 +3,20 @@ import { useUser } from "@clerk/clerk-react";
 import { useEffect, useState } from "react";
 import { UserService } from "../services/userService";
 
+interface MongoUser {
+  clerkId: string;
+  email: string;
+  firstName?: string;
+  lastName?: string;
+  imageUrl?: string;
+  role?: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
 export const useUserSync = () => {
   const { user, isLoaded, isSignedIn } = useUser();
-  const [mongoUser, setMongoUser] = useState(null);
+  const [mongoUser, setMongoUser] = useState<MongoUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 

@@ -56,6 +56,7 @@ router.get("/", async (req, res) => {
         return {
           _id: post._id,
           content: post.content,
+          image: post.image || null,
           createdAt: post.createdAt,
           likesCount: post.likes ? post.likes.length : 0,
           isLiked:
@@ -84,15 +85,15 @@ router.get("/", async (req, res) => {
 // Utwórz nowy post (wymaga uwierzytelnienia)
 router.post("/", requireAuth, async (req, res) => {
   try {
-    const { content } = req.body;
+    const { content, image } = req.body;
     const clerkUserId = req.userId;
 
     if (!clerkUserId) {
       return res.status(401).json({ error: "Brak ID użytkownika" });
     }
 
-    if (!content || content.trim().length === 0) {
-      return res.status(400).json({ error: "Treść posta jest wymagana" });
+    if ((!content || content.trim().length === 0) && !image) {
+      return res.status(400).json({ error: "Treść posta lub zdjęcie jest wymagane" });
     }
 
     // Sprawdź czy użytkownik istnieje w naszej bazie
@@ -123,8 +124,9 @@ router.post("/", requireAuth, async (req, res) => {
 
     // Utwórz nowy post
     const newPost = new Post({
-      content: content.trim(),
+      content: content ? content.trim() : "",
       author: user._id,
+      image: image || undefined,
     });
 
     await newPost.save();
@@ -145,6 +147,7 @@ router.post("/", requireAuth, async (req, res) => {
     const formattedPost = {
       _id: populatedPost._id,
       content: populatedPost.content,
+      image: populatedPost.image || null,
       createdAt: populatedPost.createdAt,
       likesCount: populatedPost.likes ? populatedPost.likes.length : 0,
       isLiked: false, // Nowy post nigdy nie jest lajkowany przez twórcę

@@ -6,6 +6,7 @@ export interface Post {
     avatarUrl?: string;
   };
   content: string;
+  image?: string;
   createdAt: string;
   likesCount: number;
   isLiked: boolean;

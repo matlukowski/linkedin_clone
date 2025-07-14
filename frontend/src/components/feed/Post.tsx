@@ -69,6 +69,17 @@ const Post: React.FC<PostProps> = ({ post, onLikeToggle }) => {
         </div>
       </div>
       <div className="mb-3">{post.content}</div>
+      
+      {/* Display image if present */}
+      {post.image && (
+        <div className="mb-3">
+          <img
+            src={post.image}
+            alt="Post image"
+            className="w-full max-h-96 object-cover rounded-lg border"
+          />
+        </div>
+      )}
 
       <div className="border-t pt-3">
         <button
