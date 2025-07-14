@@ -30,6 +30,10 @@ const Feed: React.FC = () => {
     }
   }, [getToken, isSignedIn]);
 
+  const handlePostDelete = useCallback((postId: string) => {
+    setPosts(prevPosts => prevPosts.filter(post => post._id !== postId));
+  }, []);
+
   useEffect(() => {
     fetchPosts();
   }, [fetchPosts]);
@@ -42,7 +46,12 @@ const Feed: React.FC = () => {
       {loading && <div>Ładowanie...</div>}
       {posts.length === 0 && <div>Brak postów.</div>}
       {posts.map((post) => (
-        <Post key={post._id} post={post} onLikeToggle={fetchPosts} />
+        <Post 
+          key={post._id} 
+          post={post} 
+          onLikeToggle={fetchPosts} 
+          onPostDelete={handlePostDelete}
+        />
       ))}
     </div>
   );

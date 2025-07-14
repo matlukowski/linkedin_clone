@@ -63,6 +63,7 @@ router.get("/", async (req, res) => {
             currentUserId && post.likes
               ? post.likes.includes(currentUserId)
               : false,
+          isOwner: currentUserId ? post.author._id.equals(currentUserId) : false,
           author: {
             _id: author._id,
             name:
@@ -151,6 +152,7 @@ router.post("/", requireAuth, async (req, res) => {
       createdAt: populatedPost.createdAt,
       likesCount: populatedPost.likes ? populatedPost.likes.length : 0,
       isLiked: false, // Nowy post nigdy nie jest lajkowany przez twórcę
+      isOwner: true, // Twórca posta jest zawsze właścicielem
       author: {
         _id: author._id,
         name:
@@ -216,6 +218,43 @@ router.post("/:id/like", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Błąd podczas dodawania/usuwania lajka:", error);
     res.status(500).json({ error: "Błąd podczas operacji na lajku" });
+  }
+});
+
+// Usuń post (wymaga uwierzytelnienia i tylko autor może usunąć)
+router.delete("/:id", requireAuth, async (req, res) => {
+  try {
+    const postId = req.params.id;
+    const clerkUserId = req.userId;
+
+    if (!clerkUserId) {
+      return res.status(401).json({ error: "Brak ID użytkownika" });
+    }
+
+    // Znajdź użytkownika w bazie
+    const user = await User.findOne({ clerkId: clerkUserId });
+    if (!user) {
+      return res.status(404).json({ error: "Użytkownik nie znaleziony" });
+    }
+
+    // Znajdź post i sprawdź czy istnieje
+    const post = await Post.findById(postId);
+    if (!post) {
+      return res.status(404).json({ error: "Post nie znaleziony" });
+    }
+
+    // Sprawdź czy użytkownik jest autorem posta
+    if (!post.author.equals(user._id as mongoose.Types.ObjectId)) {
+      return res.status(403).json({ error: "Nie masz uprawnień do usunięcia tego posta" });
+    }
+
+    // Usuń post
+    await Post.findByIdAndDelete(postId);
+
+    res.json({ message: "Post został usunięty" });
+  } catch (error) {
+    console.error("Błąd podczas usuwania posta:", error);
+    res.status(500).json({ error: "Błąd podczas usuwania posta" });
   }
 });
 

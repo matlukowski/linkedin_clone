@@ -10,4 +10,5 @@ export interface Post {
   createdAt: string;
   likesCount: number;
   isLiked: boolean;
+  isOwner: boolean;
 }
