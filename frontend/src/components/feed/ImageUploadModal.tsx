@@ -74,14 +74,14 @@ const ImageUploadModal: React.FC<ImageUploadModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 animate-fadeIn">
+      <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4 animate-slideIn">
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b">
           <h2 className="text-lg font-semibold">Dodaj zdjęcie</h2>
           <button
             onClick={handleClose}
-            className="text-gray-500 hover:text-gray-700 transition-colors"
+            className="text-gray-500 hover:text-gray-700 transition-all duration-200 hover:scale-110 hover:rotate-90"
           >
             <X size={24} />
           </button>
@@ -107,9 +107,9 @@ const ImageUploadModal: React.FC<ImageUploadModalProps> = ({
               </p>
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all duration-200 hover:scale-105 hover:shadow-lg"
               >
-                <Upload size={20} className="mr-2" />
+                <Upload size={20} className="mr-2 transition-transform duration-200" />
                 Wybierz plik
               </button>
               <input
@@ -136,7 +136,7 @@ const ImageUploadModal: React.FC<ImageUploadModalProps> = ({
                     setPreview(null);
                     setSelectedFile(null);
                   }}
-                  className="absolute top-2 right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors"
+                  className="absolute top-2 right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-all duration-200 hover:scale-110 hover:rotate-90"
                 >
                   <X size={16} />
                 </button>
@@ -152,14 +152,14 @@ const ImageUploadModal: React.FC<ImageUploadModalProps> = ({
         <div className="flex justify-end gap-3 p-4 border-t">
           <button
             onClick={handleClose}
-            className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+            className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-all duration-200 hover:scale-105"
           >
             Anuluj
           </button>
           <button
             onClick={handleConfirm}
             disabled={!selectedFile}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 hover:scale-105 hover:shadow-lg"
           >
             Dodaj zdjęcie
           </button>

@@ -146,9 +146,9 @@ const CreatePost: React.FC<{ onPostCreated: () => void }> = ({
         </button>
         <button 
           onClick={() => setShowImageModal(true)}
-          className="flex items-center px-4 py-2 text-gray-600 hover:bg-gray-50 rounded transition-colors"
+          className="flex items-center px-4 py-2 text-gray-600 hover:bg-blue-50 hover:text-blue-600 rounded transition-all duration-200 transform hover:scale-105 hover:shadow-sm"
         >
-          <span className="mr-2">📷</span>
+          <span className="mr-2 transition-transform duration-200 hover:scale-110">📷</span>
           Zdjęcie
         </button>
         <button className="flex items-center px-4 py-2 text-gray-600 hover:bg-gray-50 rounded transition-colors">
