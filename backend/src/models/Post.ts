@@ -5,6 +5,7 @@ export interface IPost extends Document {
   author: mongoose.Types.ObjectId;
   likes: mongoose.Types.ObjectId[];
   image?: string;
+  video?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -27,6 +28,10 @@ const postSchema = new Schema(
       default: [],
     },
     image: {
+      type: String,
+      required: false,
+    },
+    video: {
       type: String,
       required: false,
     },

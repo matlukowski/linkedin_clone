@@ -3,6 +3,7 @@ import axios from "axios";
 import { useAuth, useUser } from "@clerk/clerk-react";
 import { X } from "lucide-react";
 import ImageUploadModal from "./ImageUploadModal";
+import VideoUploadModal from "./VideoUploadModal";
 
 const CreatePost: React.FC<{ onPostCreated: () => void }> = ({
   onPostCreated,
@@ -12,16 +13,22 @@ const CreatePost: React.FC<{ onPostCreated: () => void }> = ({
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [showImageModal, setShowImageModal] = useState(false);
+  const [selectedVideo, setSelectedVideo] = useState<File | null>(null);
+  const [videoPreview, setVideoPreview] = useState<string | null>(null);
+  const [showVideoModal, setShowVideoModal] = useState(false);
   const { getToken } = useAuth();
   const { user } = useUser();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if ((postContent.trim() || selectedImage) && !isSubmitting) {
+    if (
+      (postContent.trim() || selectedImage || selectedVideo) &&
+      !isSubmitting
+    ) {
       setIsSubmitting(true);
       try {
         const token = await getToken();
-        
+
         // Convert image to base64 if present
         let imageData = null;
         if (selectedImage) {
@@ -32,11 +39,22 @@ const CreatePost: React.FC<{ onPostCreated: () => void }> = ({
           });
         }
 
+        // Convert video to base64 if present
+        let videoData = null;
+        if (selectedVideo) {
+          const reader = new FileReader();
+          videoData = await new Promise((resolve) => {
+            reader.onload = () => resolve(reader.result);
+            reader.readAsDataURL(selectedVideo);
+          });
+        }
+
         await axios.post(
           "/api/posts",
-          { 
+          {
             content: postContent,
-            image: imageData 
+            image: imageData,
+            video: videoData,
           },
           {
             headers: {
@@ -44,10 +62,12 @@ const CreatePost: React.FC<{ onPostCreated: () => void }> = ({
             },
           }
         );
-        
+
         setPostContent("");
         setSelectedImage(null);
         setImagePreview(null);
+        setSelectedVideo(null);
+        setVideoPreview(null);
         onPostCreated(); // powiadom rodzica, że jest nowy post
       } catch (err) {
         console.error("Błąd podczas publikacji posta:", err);
@@ -62,11 +82,32 @@ const CreatePost: React.FC<{ onPostCreated: () => void }> = ({
     setSelectedImage(file);
     setImagePreview(preview);
     setShowImageModal(false);
+    // Usuń wideo jeśli jest wybrane (tylko jedno media na raz)
+    if (selectedVideo) {
+      setSelectedVideo(null);
+      setVideoPreview(null);
+    }
+  };
+
+  const handleVideoSelect = (file: File, preview: string) => {
+    setSelectedVideo(file);
+    setVideoPreview(preview);
+    setShowVideoModal(false);
+    // Usuń zdjęcie jeśli jest wybrane (tylko jedno media na raz)
+    if (selectedImage) {
+      setSelectedImage(null);
+      setImagePreview(null);
+    }
   };
 
   const removeImage = () => {
     setSelectedImage(null);
     setImagePreview(null);
+  };
+
+  const removeVideo = () => {
+    setSelectedVideo(null);
+    setVideoPreview(null);
   };
 
   // Pobierz dane użytkownika z Clerk
@@ -125,7 +166,27 @@ const CreatePost: React.FC<{ onPostCreated: () => void }> = ({
             </div>
           )}
 
-          {(postContent || imagePreview) && (
+          {/* Video Preview */}
+          {videoPreview && (
+            <div className="mt-4 relative">
+              <video
+                src={videoPreview}
+                controls
+                className="w-full max-h-96 rounded-lg border bg-black"
+                preload="metadata"
+              >
+                Twoja przeglądarka nie obsługuje odtwarzacza wideo.
+              </video>
+              <button
+                onClick={removeVideo}
+                className="absolute top-2 right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
+
+          {(postContent || imagePreview || videoPreview) && (
             <div className="flex justify-end mt-3">
               <button
                 type="submit"
@@ -140,15 +201,22 @@ const CreatePost: React.FC<{ onPostCreated: () => void }> = ({
       </div>
 
       <div className="border-t border-gray-200 flex items-center justify-around py-2">
-        <button className="flex items-center px-4 py-2 text-gray-600 hover:bg-gray-50 rounded transition-colors">
-          <span className="mr-2">🎥</span>
+        <button
+          onClick={() => setShowVideoModal(true)}
+          className="flex items-center px-4 py-2 text-gray-600 hover:bg-blue-50 hover:text-blue-600 rounded transition-all duration-200 transform hover:scale-105 hover:shadow-sm"
+        >
+          <span className="mr-2 transition-transform duration-200 hover:scale-110">
+            🎥
+          </span>
           Wideo
         </button>
-        <button 
+        <button
           onClick={() => setShowImageModal(true)}
           className="flex items-center px-4 py-2 text-gray-600 hover:bg-blue-50 hover:text-blue-600 rounded transition-all duration-200 transform hover:scale-105 hover:shadow-sm"
         >
-          <span className="mr-2 transition-transform duration-200 hover:scale-110">📷</span>
+          <span className="mr-2 transition-transform duration-200 hover:scale-110">
+            📷
+          </span>
           Zdjęcie
         </button>
         <button className="flex items-center px-4 py-2 text-gray-600 hover:bg-gray-50 rounded transition-colors">
@@ -162,6 +230,13 @@ const CreatePost: React.FC<{ onPostCreated: () => void }> = ({
         isOpen={showImageModal}
         onClose={() => setShowImageModal(false)}
         onImageSelect={handleImageSelect}
+      />
+
+      {/* Video Upload Modal */}
+      <VideoUploadModal
+        isOpen={showVideoModal}
+        onClose={() => setShowVideoModal(false)}
+        onVideoSelect={handleVideoSelect}
       />
     </div>
   );

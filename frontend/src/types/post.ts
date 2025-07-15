@@ -7,6 +7,7 @@ export interface Post {
   };
   content: string;
   image?: string;
+  video?: string;
   createdAt: string;
   likesCount: number;
   isLiked: boolean;

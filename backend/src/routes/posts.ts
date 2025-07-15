@@ -57,13 +57,16 @@ router.get("/", async (req, res) => {
           _id: post._id,
           content: post.content,
           image: post.image || null,
+          video: post.video || null,
           createdAt: post.createdAt,
           likesCount: post.likes ? post.likes.length : 0,
           isLiked:
             currentUserId && post.likes
               ? post.likes.includes(currentUserId)
               : false,
-          isOwner: currentUserId ? post.author._id.equals(currentUserId) : false,
+          isOwner: currentUserId
+            ? post.author._id.equals(currentUserId)
+            : false,
           author: {
             _id: author._id,
             name:
@@ -86,15 +89,17 @@ router.get("/", async (req, res) => {
 // Utwórz nowy post (wymaga uwierzytelnienia)
 router.post("/", requireAuth, async (req, res) => {
   try {
-    const { content, image } = req.body;
+    const { content, image, video } = req.body;
     const clerkUserId = req.userId;
 
     if (!clerkUserId) {
       return res.status(401).json({ error: "Brak ID użytkownika" });
     }
 
-    if ((!content || content.trim().length === 0) && !image) {
-      return res.status(400).json({ error: "Treść posta lub zdjęcie jest wymagane" });
+    if ((!content || content.trim().length === 0) && !image && !video) {
+      return res
+        .status(400)
+        .json({ error: "Treść posta, zdjęcie lub wideo jest wymagane" });
     }
 
     // Sprawdź czy użytkownik istnieje w naszej bazie
@@ -128,6 +133,7 @@ router.post("/", requireAuth, async (req, res) => {
       content: content ? content.trim() : "",
       author: user._id,
       image: image || undefined,
+      video: video || undefined,
     });
 
     await newPost.save();
@@ -149,6 +155,7 @@ router.post("/", requireAuth, async (req, res) => {
       _id: populatedPost._id,
       content: populatedPost.content,
       image: populatedPost.image || null,
+      video: populatedPost.video || null,
       createdAt: populatedPost.createdAt,
       likesCount: populatedPost.likes ? populatedPost.likes.length : 0,
       isLiked: false, // Nowy post nigdy nie jest lajkowany przez twórcę
@@ -245,7 +252,9 @@ router.delete("/:id", requireAuth, async (req, res) => {
 
     // Sprawdź czy użytkownik jest autorem posta
     if (!post.author.equals(user._id as mongoose.Types.ObjectId)) {
-      return res.status(403).json({ error: "Nie masz uprawnień do usunięcia tego posta" });
+      return res
+        .status(403)
+        .json({ error: "Nie masz uprawnień do usunięcia tego posta" });
     }
 
     // Usuń post

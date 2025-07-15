@@ -102,7 +102,7 @@ const Post: React.FC<PostProps> = ({ post, onLikeToggle, onPostDelete }) => {
             </div>
           </div>
         </div>
-        
+
         {/* Delete button - only show for post owner */}
         {post.isOwner && (
           <div className="relative">
@@ -112,7 +112,7 @@ const Post: React.FC<PostProps> = ({ post, onLikeToggle, onPostDelete }) => {
             >
               <MoreHorizontal size={20} />
             </button>
-            
+
             {showMenu && (
               <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border z-10">
                 <button
@@ -131,7 +131,7 @@ const Post: React.FC<PostProps> = ({ post, onLikeToggle, onPostDelete }) => {
         )}
       </div>
       <div className="mb-3">{post.content}</div>
-      
+
       {/* Display image if present */}
       {post.image && (
         <div className="mb-3">
@@ -140,6 +140,20 @@ const Post: React.FC<PostProps> = ({ post, onLikeToggle, onPostDelete }) => {
             alt="Post image"
             className="w-full max-h-96 object-cover rounded-lg border"
           />
+        </div>
+      )}
+
+      {/* Display video if present */}
+      {post.video && (
+        <div className="mb-3">
+          <video
+            src={post.video}
+            controls
+            className="w-full max-h-96 rounded-lg border bg-black"
+            preload="metadata"
+          >
+            Twoja przeglądarka nie obsługuje odtwarzacza wideo.
+          </video>
         </div>
       )}
 
@@ -160,7 +174,7 @@ const Post: React.FC<PostProps> = ({ post, onLikeToggle, onPostDelete }) => {
           <span className="text-sm text-gray-500">({likesCount})</span>
         </button>
       </div>
-      
+
       {/* Delete Confirmation Modal */}
       <DeleteConfirmModal
         isOpen={showDeleteModal}
