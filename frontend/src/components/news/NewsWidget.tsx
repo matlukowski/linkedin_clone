@@ -1,69 +1,127 @@
-import React from "react";
+import React, { useState } from "react";
+import { useNews } from "../../hooks/useNews";
+import { NewsService } from "../../services/newsService";
 
 const NewsWidget: React.FC = () => {
-  const newsItems = [
-    {
-      title: "US hits Brazil with 50% tariff rate",
-      time: "15 min temu",
-      readers: "4 301 czytelników",
-    },
-    {
-      title: "Meta poaches AI star for $200M",
-      time: "9 min temu",
-      readers: "",
-    },
-    {
-      title: "TikTok developing US algorithm",
-      time: "10 min temu",
-      readers: "",
-    },
-    {
-      title: "Delta climbs on new profit targets",
-      time: "14 min temu",
-      readers: "",
-    },
-    {
-      title: "WK Kellogg sold to Ferrero for $3B",
-      time: "9 min temu",
-      readers: "",
-    },
-  ];
+  const { articles, loading, error, refetch } = useNews("business");
+  const [showMore, setShowMore] = useState(false);
+
+  const displayedArticles = showMore ? articles : articles.slice(0, 5);
+
+  if (loading) {
+    return (
+      <div className="bg-white rounded-lg shadow">
+        <div className="p-4 border-b border-gray-200">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-gray-900">LinkedIn News</h3>
+            <span className="text-gray-400">ℹ️</span>
+          </div>
+          <p className="text-sm text-gray-600 mt-1">Najważniejsze artykuły</p>
+        </div>
+        <div className="p-4">
+          <div className="flex justify-center items-center py-8">
+            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
+            <span className="ml-2 text-sm text-gray-600">
+              Ładowanie wiadomości...
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="bg-white rounded-lg shadow">
+        <div className="p-4 border-b border-gray-200">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-gray-900">LinkedIn News</h3>
+            <span className="text-gray-400">ℹ️</span>
+          </div>
+          <p className="text-sm text-gray-600 mt-1">Najważniejsze artykuły</p>
+        </div>
+        <div className="p-4">
+          <div className="text-center py-4">
+            <p className="text-sm text-red-600 mb-2">
+              Nie udało się załadować wiadomości
+            </p>
+            <button
+              onClick={refetch}
+              className="text-sm text-blue-600 hover:text-blue-800"
+            >
+              Spróbuj ponownie
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-white rounded-lg shadow">
       <div className="p-4 border-b border-gray-200">
         <div className="flex items-center justify-between">
-          <h3 className="font-semibold text-gray-900">LinkedIn News</h3>
-          <span className="text-gray-400">ℹ️</span>
+          <h3 className="font-semibold text-gray-900">LinkedIn Random News</h3>
+          <button
+            onClick={refetch}
+            className="text-gray-400 hover:text-gray-600 text-sm"
+            title="Odśwież wiadomości"
+          >
+            🔄
+          </button>
         </div>
-        <p className="text-sm text-gray-600 mt-1">Najważniejsze artykuły</p>
       </div>
 
       <div className="p-4">
-        {newsItems.map((item, index) => (
+        {displayedArticles.map((article, index) => (
           <div
             key={index}
             className="mb-4 last:mb-0 cursor-pointer hover:bg-gray-50 p-2 rounded"
+            onClick={() => window.open(article.url, "_blank")}
           >
-            <h4 className="text-sm font-medium text-gray-900 mb-1">
-              {item.title}
+            <h4
+              className="text-sm font-medium text-gray-900 mb-1 overflow-hidden"
+              style={{
+                display: "-webkit-box",
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: "vertical",
+              }}
+            >
+              {article.title}
             </h4>
             <div className="flex items-center text-xs text-gray-500">
-              <span>{item.time}</span>
-              {item.readers && (
+              <span>{NewsService.formatTimeAgo(article.publishedAt)}</span>
+              {article.source.name && (
                 <>
                   <span className="mx-1">•</span>
-                  <span>{item.readers}</span>
+                  <span>{article.source.name}</span>
                 </>
               )}
             </div>
+            {article.description && (
+              <p
+                className="text-xs text-gray-600 mt-1 overflow-hidden"
+                style={{
+                  display: "-webkit-box",
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: "vertical",
+                }}
+              >
+                {article.description}
+              </p>
+            )}
           </div>
         ))}
 
-        <button className="text-sm text-gray-600 hover:text-blue-600 flex items-center mt-2">
-          Pokaż więcej
-          <span className="ml-1">⌄</span>
-        </button>
+        {articles.length > 5 && (
+          <button
+            onClick={() => setShowMore(!showMore)}
+            className="text-sm text-gray-600 hover:text-blue-600 flex items-center mt-2"
+          >
+            {showMore ? "Pokaż mniej" : "Pokaż więcej"}
+            <span className="ml-1">{showMore ? "⌃" : "⌄"}</span>
+          </button>
+        )}
       </div>
 
       {/* Dzisiejsza łamigłówka */}
