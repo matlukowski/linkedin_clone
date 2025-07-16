@@ -123,8 +123,8 @@ const ProfilePhotoModal: React.FC<ProfilePhotoModalProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 animate-fadeIn">
-      <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4 animate-slideIn">
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 animate-fadeIn" onClick={!uploading ? handleClose : undefined}>
+      <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4 animate-slideIn" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b">
           <h2 className="text-lg font-semibold">Zdjęcie profilowe</h2>
