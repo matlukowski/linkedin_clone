@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import { useUserSync } from "../../hooks/useUserSync";
 import ProfileDetail from "./ProfileDetail";
+import ProfilePhotoModal from "./ProfilePhotoModal";
 
 const ProfileSidebar: React.FC = () => {
-  const { mongoUser, loading, error } = useUserSync();
+  const { mongoUser, loading, error, refreshUser } = useUserSync();
   const [showProfile, setShowProfile] = useState(false);
+  const [showPhotoModal, setShowPhotoModal] = useState(false);
 
   if (loading) {
     return (
@@ -34,8 +36,8 @@ const ProfileSidebar: React.FC = () => {
     ? `${mongoUser.firstName} ${mongoUser.lastName}`.trim() || "User"
     : "User";
 
-  const avatarUrl =
-    mongoUser?.imageUrl ||
+  const avatarUrl = mongoUser?.imageUrl ?
+    (mongoUser.imageUrl.startsWith('data:') ? mongoUser.imageUrl : `${mongoUser.imageUrl}?t=${Date.now()}`) :
     `https://ui-avatars.com/api/?name=${encodeURIComponent(
       displayName
     )}&background=0066cc&color=fff&size=80`;
@@ -47,12 +49,26 @@ const ProfileSidebar: React.FC = () => {
         <div className="relative">
           <div className="h-20 bg-gradient-to-r from-blue-400 to-blue-600 rounded-t-lg"></div>
           <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2">
-            <img
-              src={avatarUrl}
-              alt="Profil"
-              className="w-16 h-16 rounded-full border-4 border-white cursor-pointer hover:opacity-80 transition-opacity"
-              onClick={() => setShowProfile(true)}
-            />
+            <div className="relative group">
+              <img
+                src={avatarUrl}
+                alt="Profil"
+                className="w-16 h-16 rounded-full border-4 border-white cursor-pointer hover:opacity-80 transition-opacity"
+                onClick={() => setShowProfile(true)}
+              />
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowPhotoModal(true);
+                }}
+                className="absolute -bottom-1 -right-1 bg-blue-600 text-white rounded-full p-1 hover:bg-blue-700 transition-colors opacity-0 group-hover:opacity-100"
+                title="Zmień zdjęcie profilowe"
+              >
+                <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -106,6 +122,15 @@ const ProfileSidebar: React.FC = () => {
 
       {showProfile && (
         <ProfileDetail user={mongoUser} onClose={() => setShowProfile(false)} />
+      )}
+      
+      {showPhotoModal && (
+        <ProfilePhotoModal
+          isOpen={showPhotoModal}
+          onClose={() => setShowPhotoModal(false)}
+          currentPhoto={mongoUser?.imageUrl}
+          onPhotoUpdate={refreshUser}
+        />
       )}
     </>
   );

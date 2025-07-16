@@ -1,6 +1,8 @@
-import React from "react";
+import React, { useState } from "react";
 import { X } from "lucide-react";
 import Experience from "./Experience";
+import ProfilePhotoModal from "./ProfilePhotoModal";
+import { useUserSync } from "../../hooks/useUserSync";
 
 interface MongoUser {
   clerkId: string;
@@ -19,10 +21,14 @@ interface ProfileDetailProps {
 }
 
 const ProfileDetail: React.FC<ProfileDetailProps> = ({ user, onClose }) => {
+  const { refreshUser } = useUserSync();
+  const [showPhotoModal, setShowPhotoModal] = useState(false);
+  
   if (!user) return null;
 
   const displayName = `${user.firstName || ""} ${user.lastName || ""}`.trim() || "User";
-  const avatarUrl = user.imageUrl || 
+  const avatarUrl = user.imageUrl ? 
+    (user.imageUrl.startsWith('data:') ? user.imageUrl : `${user.imageUrl}?t=${Date.now()}`) : 
     `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=0066cc&color=fff&size=120`;
 
   return (
@@ -38,11 +44,22 @@ const ProfileDetail: React.FC<ProfileDetailProps> = ({ user, onClose }) => {
             <X size={24} />
           </button>
           <div className="absolute -bottom-16 left-8">
-            <img
-              src={avatarUrl}
-              alt="Profile"
-              className="w-32 h-32 rounded-full border-4 border-white"
-            />
+            <div className="relative group">
+              <img
+                src={avatarUrl}
+                alt="Profile"
+                className="w-32 h-32 rounded-full border-4 border-white"
+              />
+              <button
+                onClick={() => setShowPhotoModal(true)}
+                className="absolute -bottom-2 -right-2 bg-blue-600 text-white rounded-full p-2 hover:bg-blue-700 transition-colors opacity-0 group-hover:opacity-100"
+                title="Zmień zdjęcie profilowe"
+              >
+                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -93,6 +110,15 @@ const ProfileDetail: React.FC<ProfileDetailProps> = ({ user, onClose }) => {
           </div>
         </div>
       </div>
+      
+      {showPhotoModal && (
+        <ProfilePhotoModal
+          isOpen={showPhotoModal}
+          onClose={() => setShowPhotoModal(false)}
+          currentPhoto={user?.imageUrl}
+          onPhotoUpdate={refreshUser}
+        />
+      )}
     </div>
   );
 };

@@ -55,4 +55,32 @@ export class UserService {
 
     return response.json();
   }
+
+  static async uploadProfilePhoto(clerkId: string, file: File) {
+    const formData = new FormData();
+    formData.append('photo', file);
+
+    const response = await fetch(`${API_BASE_URL}/users/${clerkId}/photo`, {
+      method: "POST",
+      body: formData,
+    });
+
+    if (!response.ok) {
+      throw new Error("Failed to upload photo");
+    }
+
+    return response.json();
+  }
+
+  static async deleteProfilePhoto(clerkId: string) {
+    const response = await fetch(`${API_BASE_URL}/users/${clerkId}/photo`, {
+      method: "DELETE",
+    });
+
+    if (!response.ok) {
+      throw new Error("Failed to delete photo");
+    }
+
+    return response.json();
+  }
 }

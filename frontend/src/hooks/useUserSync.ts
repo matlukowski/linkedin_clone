@@ -56,5 +56,21 @@ export const useUserSync = () => {
     syncUser();
   }, [user, isLoaded, isSignedIn]);
 
-  return { mongoUser, loading, error };
+  const refreshUser = async () => {
+    if (!user) return;
+    
+    try {
+      setLoading(true);
+      const updatedUser = await UserService.getUserByClerkId(user.id);
+      console.log('Refreshed user data:', updatedUser);
+      setMongoUser(updatedUser);
+    } catch (err) {
+      console.error('Error refreshing user:', err);
+      setError(err instanceof Error ? err.message : "Nieznany błąd");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return { mongoUser, loading, error, refreshUser };
 };
