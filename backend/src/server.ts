@@ -5,14 +5,13 @@ import connectDB from "./config/database"; // Import funkcji
 import postRoutes from "./routes/posts";
 import userRoutes from "./routes/users";
 import experienceRoutes from "./routes/experiences";
+import chatRoutes from "./routes/chats";
+import connectionRoutes from "./routes/connections";
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-
-// Połączenie z bazą danych
-connectDB();
 
 // Middleware
 app.use(cors());
@@ -22,12 +21,27 @@ app.use(express.json());
 app.use("/api/posts", postRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/experiences", experienceRoutes);
+app.use("/api/chats", chatRoutes);
+app.use("/api/connections", connectionRoutes);
 
 // Health check
 app.get("/health", (req, res) => {
   res.json({ status: "Server is running!" });
 });
 
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
-});
+// Start server only after database connection is established
+const startServer = async () => {
+  try {
+    // Wait for database connection
+    await connectDB();
+    
+    app.listen(PORT, () => {
+      console.log(`🚀 Server running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Failed to start server:", error);
+    process.exit(1);
+  }
+};
+
+startServer();

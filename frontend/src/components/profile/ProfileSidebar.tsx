@@ -1,12 +1,28 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useUser } from '@clerk/clerk-react';
 import { useUserSync } from "../../hooks/useUserSync";
+import { connectionService } from "../../services/connectionService";
 import ProfileDetail from "./ProfileDetail";
 import ProfilePhotoModal from "./ProfilePhotoModal";
+import FriendsList from "./FriendsList";
 
 const ProfileSidebar: React.FC = () => {
+  const { user } = useUser();
   const { mongoUser, loading, error, refreshUser } = useUserSync();
   const [showProfile, setShowProfile] = useState(false);
   const [showPhotoModal, setShowPhotoModal] = useState(false);
+  const [showFriends, setShowFriends] = useState(false);
+  const [friendsCount, setFriendsCount] = useState(0);
+
+  useEffect(() => {
+    const loadFriendsCount = async () => {
+      if (user?.id) {
+        const friends = await connectionService.getFriends(user.id);
+        setFriendsCount(friends.length);
+      }
+    };
+    loadFriendsCount();
+  }, [user?.id]);
 
   if (loading) {
     return (
@@ -90,6 +106,13 @@ const ProfileSidebar: React.FC = () => {
             <span className="text-sm text-gray-600">Wyświetlający profil</span>
             <span className="text-sm font-semibold text-blue-600">25</span>
           </div>
+          <div 
+            className="flex justify-between items-center px-4 py-1 hover:bg-gray-50 cursor-pointer"
+            onClick={() => setShowFriends(true)}
+          >
+            <span className="text-sm text-gray-600">Kontakty w sieci</span>
+            <span className="text-sm font-semibold text-blue-600">{friendsCount}</span>
+          </div>
           <div className="flex justify-between items-center px-4 py-1 hover:bg-gray-50 cursor-pointer">
             <span className="text-sm text-gray-600">
               Wyświetlenia publikacji
@@ -132,6 +155,11 @@ const ProfileSidebar: React.FC = () => {
           onPhotoUpdate={refreshUser}
         />
       )}
+
+      <FriendsList
+        isOpen={showFriends}
+        onClose={() => setShowFriends(false)}
+      />
     </>
   );
 };

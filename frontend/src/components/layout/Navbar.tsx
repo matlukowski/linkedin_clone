@@ -1,9 +1,16 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { UserButton } from "@clerk/clerk-react";
+import { useNotifications } from "../../contexts/NotificationContext";
+import { useRealtimeNotifications } from "../../hooks/useRealtimeNotifications";
+import { NotificationBadge } from "../common";
 
 const Navbar: React.FC = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const { counts, clearMessageNotifications, clearConnectionNotifications } = useNotifications();
+  
+  // Enable real-time notifications
+  useRealtimeNotifications();
 
   return (
     <nav className="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-50 h-16">
@@ -82,15 +89,19 @@ const Navbar: React.FC = () => {
             {/* Moja sieć */}
             <Link
               to="/network"
-              className="flex flex-col items-center text-gray-600 hover:text-gray-900 transition-colors group"
+              onClick={clearConnectionNotifications}
+              className="flex flex-col items-center text-gray-600 hover:text-gray-900 transition-colors group relative"
             >
-              <svg
-                className="w-6 h-6 mb-1 group-hover:text-blue-600"
-                fill="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path d="M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM21 9V7L15 1H5C3.89 1 3 1.89 3 3V21A2 2 0 0 0 5 23H19A2 2 0 0 0 21 21V11L21 9M12 8C13.3 8 14.3 8.3 15.3 9.3L16.7 7.9C15.2 6.4 13.7 6 12 6S8.8 6.4 7.3 7.9L8.7 9.3C9.7 8.3 10.7 8 12 8M12 10C12.7 10 13.3 10.2 13.9 10.8L15.3 9.4C14.3 8.4 13.2 8 12 8S9.7 8.4 8.7 9.4L10.1 10.8C10.7 10.2 11.3 10 12 10M12 12C12.4 12 12.7 12.1 13 12.4L12 13.4L11 12.4C11.3 12.1 11.6 12 12 12Z" />
-              </svg>
+              <div className="relative">
+                <svg
+                  className="w-6 h-6 mb-1 group-hover:text-blue-600"
+                  fill="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path d="M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM21 9V7L15 1H5C3.89 1 3 1.89 3 3V21A2 2 0 0 0 5 23H19A2 2 0 0 0 21 21V11L21 9M12 8C13.3 8 14.3 8.3 15.3 9.3L16.7 7.9C15.2 6.4 13.7 6 12 6S8.8 6.4 7.3 7.9L8.7 9.3C9.7 8.3 10.7 8 12 8M12 10C12.7 10 13.3 10.2 13.9 10.8L15.3 9.4C14.3 8.4 13.2 8 12 8S9.7 8.4 8.7 9.4L10.1 10.8C10.7 10.2 11.3 10 12 10M12 12C12.4 12 12.7 12.1 13 12.4L12 13.4L11 12.4C11.3 12.1 11.6 12 12 12Z" />
+                </svg>
+                <NotificationBadge count={counts.connections} />
+              </div>
               <span className="text-xs font-medium hidden lg:block">
                 Moja sieć
               </span>
@@ -114,15 +125,19 @@ const Navbar: React.FC = () => {
             {/* Wiadomości */}
             <Link
               to="/messages"
+              onClick={clearMessageNotifications}
               className="flex flex-col items-center text-gray-600 hover:text-gray-900 transition-colors group relative"
             >
-              <svg
-                className="w-6 h-6 mb-1 group-hover:text-blue-600"
-                fill="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path d="M20 2H4C2.9 2 2 2.9 2 4V22L6 18H20C21.1 18 22 17.1 22 16V4C22 2.9 21.1 2 20 2M20 16H5.17L4 17.17V4H20V16Z" />
-              </svg>
+              <div className="relative">
+                <svg
+                  className="w-6 h-6 mb-1 group-hover:text-blue-600"
+                  fill="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path d="M20 2H4C2.9 2 2 2.9 2 4V22L6 18H20C21.1 18 22 17.1 22 16V4C22 2.9 21.1 2 20 2M20 16H5.17L4 17.17V4H20V16Z" />
+                </svg>
+                <NotificationBadge count={counts.messages} />
+              </div>
               <span className="text-xs font-medium hidden lg:block">
                 Wiadomości
               </span>
@@ -170,11 +185,13 @@ const Navbar: React.FC = () => {
             {/* Wiadomości - Mobile */}
             <Link
               to="/messages"
-              className="text-gray-600 hover:text-gray-900 transition-colors"
+              onClick={clearMessageNotifications}
+              className="text-gray-600 hover:text-gray-900 transition-colors relative"
             >
               <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M20 2H4C2.9 2 2 2.9 2 4V22L6 18H20C21.1 18 22 17.1 22 16V4C22 2.9 21.1 2 20 2M20 16H5.17L4 17.17V4H20V16Z" />
               </svg>
+              <NotificationBadge count={counts.messages} />
             </Link>
 
             {/* Powiadomienia - Mobile */}
@@ -255,15 +272,21 @@ const Navbar: React.FC = () => {
               <Link
                 to="/network"
                 className="flex items-center px-3 py-2 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50"
-                onClick={() => setIsMobileMenuOpen(false)}
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  clearConnectionNotifications();
+                }}
               >
-                <svg
-                  className="w-5 h-5 mr-3"
-                  fill="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path d="M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM21 9V7L15 1H5C3.89 1 3 1.89 3 3V21A2 2 0 0 0 5 23H19A2 2 0 0 0 21 21V11L21 9M12 8C13.3 8 14.3 8.3 15.3 9.3L16.7 7.9C15.2 6.4 13.7 6 12 6S8.8 6.4 7.3 7.9L8.7 9.3C9.7 8.3 10.7 8 12 8M12 10C12.7 10 13.3 10.2 13.9 10.8L15.3 9.4C14.3 8.4 13.2 8 12 8S9.7 8.4 8.7 9.4L10.1 10.8C10.7 10.2 11.3 10 12 10M12 12C12.4 12 12.7 12.1 13 12.4L12 13.4L11 12.4C11.3 12.1 11.6 12 12 12Z" />
-                </svg>
+                <div className="relative mr-3">
+                  <svg
+                    className="w-5 h-5"
+                    fill="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path d="M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM21 9V7L15 1H5C3.89 1 3 1.89 3 3V21A2 2 0 0 0 5 23H19A2 2 0 0 0 21 21V11L21 9M12 8C13.3 8 14.3 8.3 15.3 9.3L16.7 7.9C15.2 6.4 13.7 6 12 6S8.8 6.4 7.3 7.9L8.7 9.3C9.7 8.3 10.7 8 12 8M12 10C12.7 10 13.3 10.2 13.9 10.8L15.3 9.4C14.3 8.4 13.2 8 12 8S9.7 8.4 8.7 9.4L10.1 10.8C10.7 10.2 11.3 10 12 10M12 12C12.4 12 12.7 12.1 13 12.4L12 13.4L11 12.4C11.3 12.1 11.6 12 12 12Z" />
+                  </svg>
+                  <NotificationBadge count={counts.connections} className="-top-2 -right-2" />
+                </div>
                 Moja sieć
               </Link>
 
@@ -285,15 +308,21 @@ const Navbar: React.FC = () => {
               <Link
                 to="/messages"
                 className="flex items-center px-3 py-2 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50"
-                onClick={() => setIsMobileMenuOpen(false)}
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  clearMessageNotifications();
+                }}
               >
-                <svg
-                  className="w-5 h-5 mr-3"
-                  fill="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path d="M20 2H4C2.9 2 2 2.9 2 4V22L6 18H20C21.1 18 22 17.1 22 16V4C22 2.9 21.1 2 20 2M20 16H5.17L4 17.17V4H20V16Z" />
-                </svg>
+                <div className="relative mr-3">
+                  <svg
+                    className="w-5 h-5"
+                    fill="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path d="M20 2H4C2.9 2 2 2.9 2 4V22L6 18H20C21.1 18 22 17.1 22 16V4C22 2.9 21.1 2 20 2M20 16H5.17L4 17.17V4H20V16Z" />
+                  </svg>
+                  <NotificationBadge count={counts.messages} className="-top-2 -right-2" />
+                </div>
                 Wiadomości
               </Link>
 
