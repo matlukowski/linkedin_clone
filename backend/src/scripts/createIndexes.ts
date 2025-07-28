@@ -1,0 +1,93 @@
+import mongoose from 'mongoose';
+import connectDB from '../config/database';
+
+// Import models to ensure schemas are registered
+import Post from '../models/Post';
+import User from '../models/Users';
+import Connection from '../models/Connection';
+import Experience from '../models/Experience';
+import Message from '../models/Message';
+import Conversation from '../models/Conversation';
+
+const createOptimalIndexes = async () => {
+  try {
+    console.log('🔗 Connecting to database...');
+    await connectDB();
+    
+    console.log('📊 Creating optimal database indexes...');
+    
+    // Get database instance
+    const db = mongoose.connection.db;
+    
+    // Posts collection indexes
+    console.log('Creating Post indexes...');
+    await db?.collection('posts').createIndex({ author: 1 });
+    await db?.collection('posts').createIndex({ createdAt: -1 });
+    await db?.collection('posts').createIndex({ author: 1, createdAt: -1 });
+    console.log('✅ Post indexes created');
+    
+    // Users collection indexes
+    console.log('Creating User indexes...');
+    await db?.collection('users').createIndex({ clerkId: 1 }, { unique: true });
+    await db?.collection('users').createIndex({ email: 1 }, { unique: true });
+    console.log('✅ User indexes created');
+    
+    // Connections collection indexes
+    console.log('Creating Connection indexes...');
+    await db?.collection('userconnections').createIndex({ senderId: 1, receiverId: 1 }, { unique: true });
+    await db?.collection('userconnections').createIndex({ senderId: 1, status: 1 });
+    await db?.collection('userconnections').createIndex({ receiverId: 1, status: 1 });
+    console.log('✅ Connection indexes created');
+    
+    // Experiences collection indexes
+    console.log('Creating Experience indexes...');
+    await db?.collection('experiences').createIndex({ userId: 1 });
+    await db?.collection('experiences').createIndex({ userId: 1, createdAt: -1 });
+    await db?.collection('experiences').createIndex({ company: 1 });
+    console.log('✅ Experience indexes created');
+    
+    // Messages collection indexes
+    console.log('Creating Message indexes...');
+    await db?.collection('messages').createIndex({ conversationId: 1, timestamp: -1 });
+    await db?.collection('messages').createIndex({ senderId: 1, receiverId: 1 });
+    await db?.collection('messages').createIndex({ receiverId: 1, isRead: 1 });
+    console.log('✅ Message indexes created');
+    
+    // Conversations collection indexes
+    console.log('Creating Conversation indexes...');
+    await db?.collection('conversations').createIndex({ participants: 1 });
+    await db?.collection('conversations').createIndex({ lastMessageTimestamp: -1 });
+    console.log('✅ Conversation indexes created');
+    
+    // List all indexes for verification
+    console.log('\n📋 Verifying indexes:');
+    const collections = ['posts', 'users', 'userconnections', 'experiences', 'messages', 'conversations'];
+    
+    for (const collectionName of collections) {
+      const collection = db?.collection(collectionName);
+      const indexes = await collection?.listIndexes().toArray();
+      console.log(`\n${collectionName}:`);
+      indexes?.forEach(index => {
+        console.log(`  - ${JSON.stringify(index.key)} ${index.unique ? '(unique)' : ''}`);
+      });
+    }
+    
+    console.log('\n🎉 All indexes created successfully!');
+    console.log('\n💡 Performance benefits:');
+    console.log('  • Faster post queries with author population');
+    console.log('  • Optimized connection lookups');
+    console.log('  • Improved chat message retrieval');
+    console.log('  • Better experience filtering by user');
+    console.log('  • Faster user authentication queries');
+    
+  } catch (error) {
+    console.error('❌ Error creating indexes:', error);
+  } finally {
+    await mongoose.connection.close();
+    console.log('🔒 Database connection closed');
+    process.exit(0);
+  }
+};
+
+// Run the script
+createOptimalIndexes();

@@ -7,7 +7,7 @@ import DeleteConfirmModal from "./DeleteConfirmModal";
 
 interface PostProps {
   post: PostType;
-  onLikeToggle?: () => void;
+  onLikeToggle?: (postId: string, newLikesCount: number, isLiked: boolean) => void;
   onPostDelete?: (postId: string) => void;
 }
 
@@ -28,6 +28,18 @@ const Post: React.FC<PostProps> = ({ post, onLikeToggle, onPostDelete }) => {
 
     if (isLoading) return;
 
+    // Optimistic update
+    const newIsLiked = !isLiked;
+    const newLikesCount = newIsLiked ? likesCount + 1 : likesCount - 1;
+    
+    setIsLiked(newIsLiked);
+    setLikesCount(newLikesCount);
+    
+    // Notify parent immediately
+    if (onLikeToggle) {
+      onLikeToggle(post._id, newLikesCount, newIsLiked);
+    }
+
     setIsLoading(true);
     try {
       const token = await getToken();
@@ -41,13 +53,22 @@ const Post: React.FC<PostProps> = ({ post, onLikeToggle, onPostDelete }) => {
         }
       );
 
+      // Update with server response in case there were conflicts
       setLikesCount(response.data.likesCount);
       setIsLiked(response.data.isLiked);
 
+      // Update parent with final values
       if (onLikeToggle) {
-        onLikeToggle();
+        onLikeToggle(post._id, response.data.likesCount, response.data.isLiked);
       }
     } catch (error) {
+      // Revert optimistic update on error
+      setIsLiked(!newIsLiked);
+      setLikesCount(likesCount);
+      
+      if (onLikeToggle) {
+        onLikeToggle(post._id, likesCount, !newIsLiked);
+      }
       console.error("Błąd podczas lajkowania posta:", error);
       alert("Błąd podczas lajkowania posta");
     } finally {

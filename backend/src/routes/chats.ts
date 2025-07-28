@@ -14,35 +14,61 @@ router.get("/conversations/:userId", async (req, res) => {
     const conversations = await Conversation.find({
       participants: userId
     })
-    .populate('lastMessage')
-    .sort({ lastMessageTimestamp: -1 });
+    .populate('lastMessage', 'content timestamp')
+    .sort({ lastMessageTimestamp: -1 })
+    .lean();
 
-    const conversationsWithDetails = await Promise.all(
-      conversations.map(async (conv) => {
-        const otherParticipantId = conv.participants.find(p => p !== userId);
-        const otherUser = await User.findOne({ clerkId: otherParticipantId });
-        
-        const unreadCount = await Message.countDocuments({
-          conversationId: conv._id?.toString() || '',
+    // Get all other participant IDs for batch user lookup
+    const otherParticipantIds = conversations.map(conv => 
+      conv.participants.find(p => p !== userId)
+    ).filter(Boolean);
+
+    const otherUsers = await User.find({ 
+      clerkId: { $in: otherParticipantIds } 
+    }).select('clerkId firstName lastName imageUrl role').lean();
+
+    // Create lookup map
+    const usersMap = new Map(otherUsers.map(user => [user.clerkId, user]));
+
+    // Get unread counts in batch
+    const conversationIds = conversations.map(conv => conv._id?.toString()).filter(Boolean);
+    const unreadCounts = await Message.aggregate([
+      {
+        $match: {
+          conversationId: { $in: conversationIds },
           receiverId: userId,
           isRead: false
-        });
+        }
+      },
+      {
+        $group: {
+          _id: "$conversationId",
+          count: { $sum: 1 }
+        }
+      }
+    ]);
 
-        return {
-          id: conv._id?.toString() || '',
-          participants: [{
-            id: otherUser?.clerkId || otherParticipantId,
-            name: `${otherUser?.firstName || ''} ${otherUser?.lastName || ''}`.trim() || 'Unknown User',
-            avatar: otherUser?.imageUrl,
-            title: otherUser?.role,
-            isOnline: false, // TODO: implement online status
-          }],
-          lastMessage: conv.lastMessage,
-          unreadCount,
-          isActive: false,
-        };
-      })
-    );
+    const unreadMap = new Map(unreadCounts.map(item => [item._id, item.count]));
+
+    const conversationsWithDetails = conversations.map((conv) => {
+      const otherParticipantId = conv.participants.find(p => p !== userId);
+      const otherUser = otherParticipantId ? usersMap.get(otherParticipantId) : undefined;
+      const unreadCount = unreadMap.get(conv._id?.toString()) || 0;
+
+      return {
+        id: conv._id?.toString() || '',
+        participants: [{
+          id: otherUser?.clerkId || otherParticipantId,
+          name: `${otherUser?.firstName || ''} ${otherUser?.lastName || ''}`.trim() || 'Unknown User',
+          avatar: otherUser?.imageUrl,
+          title: otherUser?.role,
+          isOnline: false, // TODO: implement online status
+        }],
+        lastMessage: conv.lastMessage,
+        unreadCount,
+        isActive: false,
+      };
+    });
 
     res.json(conversationsWithDetails);
   } catch (error) {

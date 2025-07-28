@@ -7,8 +7,15 @@ import { clerkClient } from "@clerk/clerk-sdk-node";
 
 const router = Router();
 
-// Pobierz wszystkie posty z populowanymi danymi autorów
+// Pobierz posty z paginacją i optymalizacją
 router.get("/", async (req, res) => {
+  const startTime = Date.now();
+  
+  // Parametry paginacji
+  const page = parseInt(req.query.page as string) || 1;
+  const limit = Math.min(parseInt(req.query.limit as string) || 10, 50); // Max 50 per page
+  const skip = (page - 1) * limit;
+
   // Sprawdź czy użytkownik jest uwierzytelniony (opcjonalne dla tej ścieżki)
   let currentUserId: mongoose.Types.ObjectId | null = null;
   try {
@@ -17,41 +24,35 @@ router.get("/", async (req, res) => {
       const token = authHeader.replace("Bearer ", "");
       if (token) {
         const session = await clerkClient.verifyToken(token);
-        const user = await User.findOne({ clerkId: session.sub });
+        const user = await User.findOne({ clerkId: session.sub }).select("_id");
         if (user) {
           currentUserId = user._id as mongoose.Types.ObjectId;
         }
       }
     }
   } catch (error) {
-    // Ignoruj błędy uwierzytelniania - pozwól na przeglądanie bez logowania
+    // Ignoruj błędy uwierzytelniania
   }
+
   try {
+    // Optymalizowane zapytanie z limitami i projekcją
     const posts = await Post.find()
-      .populate("author", "firstName lastName imageUrl email")
-      .sort({ createdAt: -1 });
+      .select("content author likes image video createdAt") // Only needed fields
+      .populate("author", "firstName lastName imageUrl email") // Specific fields only
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(); // Use lean() for better performance
 
-    // Opcjonalnie: usuń posty bez autorów z bazy danych (jednorazowa operacja)
-    const postsWithoutAuthors = posts.filter((post) => !post.author);
-    if (postsWithoutAuthors.length > 0) {
-      console.warn(
-        `Znaleziono ${postsWithoutAuthors.length} postów bez autorów. Usuwam...`
-      );
-      const idsToDelete = postsWithoutAuthors.map((post) => post._id);
-      await Post.deleteMany({ _id: { $in: idsToDelete } });
-    }
+    // Get total count for pagination info (cache this in production)
+    const totalPosts = await Post.countDocuments();
+    const totalPages = Math.ceil(totalPosts / limit);
 
-    // Formatuj dane dla frontendu z zabezpieczeniami
+    // Formatuj dane dla frontendu
     const formattedPosts = posts
       .filter((post) => post.author) // Filtruj posty bez autora
       .map((post) => {
-        const author = post.author as unknown as IUser;
-
-        // Dodatkowe zabezpieczenie na wypadek gdy author jest null/undefined
-        if (!author) {
-          console.warn(`Post ${post._id} nie ma przypisanego autora`);
-          return null;
-        }
+        const author = post.author as any;
 
         return {
           _id: post._id,
@@ -76,10 +77,22 @@ router.get("/", async (req, res) => {
             avatarUrl: author.imageUrl || null,
           },
         };
-      })
-      .filter((post) => post !== null); // Usuń null wartości
+      });
 
-    res.json(formattedPosts);
+    const queryTime = Date.now() - startTime;
+    console.log(`Posts query completed in ${queryTime}ms`);
+
+    res.json({
+      posts: formattedPosts,
+      pagination: {
+        currentPage: page,
+        totalPages,
+        totalPosts,
+        hasNextPage: page < totalPages,
+        hasPrevPage: page > 1,
+      },
+      queryTime, // Include for monitoring
+    });
   } catch (error) {
     console.error("Błąd podczas pobierania postów:", error);
     res.status(500).json({ error: "Błąd podczas pobierania postów" });

@@ -91,23 +91,30 @@ router.get("/pending/:userId", async (req, res) => {
     const pendingConnections = await Connection.find({
       receiverId: userId,
       status: 'pending'
-    });
+    }).lean();
 
-    const connectionsWithDetails = await Promise.all(
-      pendingConnections.map(async (conn) => {
-        const sender = await User.findOne({ clerkId: conn.senderId });
-        return {
-          id: conn._id?.toString(),
-          sender: {
-            id: sender?.clerkId || conn.senderId,
-            name: `${sender?.firstName || ''} ${sender?.lastName || ''}`.trim() || 'Unknown User',
-            avatar: sender?.imageUrl,
-            title: sender?.role,
-          },
-          createdAt: conn.createdAt,
-        };
-      })
-    );
+    // Get all sender IDs and fetch users in one query (eliminating N+1)
+    const senderIds = pendingConnections.map(conn => conn.senderId);
+    const senders = await User.find({ 
+      clerkId: { $in: senderIds } 
+    }).select('clerkId firstName lastName imageUrl role').lean();
+
+    // Create a map for quick lookup
+    const sendersMap = new Map(senders.map(sender => [sender.clerkId, sender]));
+
+    const connectionsWithDetails = pendingConnections.map((conn) => {
+      const sender = sendersMap.get(conn.senderId);
+      return {
+        id: conn._id?.toString(),
+        sender: {
+          id: sender?.clerkId || conn.senderId,
+          name: `${sender?.firstName || ''} ${sender?.lastName || ''}`.trim() || 'Unknown User',
+          avatar: sender?.imageUrl,
+          title: sender?.role,
+        },
+        createdAt: conn.createdAt,
+      };
+    });
 
     res.json(connectionsWithDetails);
   } catch (error) {
@@ -160,24 +167,33 @@ router.get("/friends/:userId", async (req, res) => {
         { senderId: userId, status: 'accepted' },
         { receiverId: userId, status: 'accepted' }
       ]
-    });
+    }).lean();
 
-    const friendsWithDetails = await Promise.all(
-      acceptedConnections.map(async (conn) => {
-        // Get the other user in the connection
-        const friendId = conn.senderId === userId ? conn.receiverId : conn.senderId;
-        const friend = await User.findOne({ clerkId: friendId });
-        
-        return {
-          id: friend?.clerkId || friendId,
-          name: `${friend?.firstName || ''} ${friend?.lastName || ''}`.trim() || 'Unknown User',
-          avatar: friend?.imageUrl,
-          title: friend?.role,
-          isOnline: false, // TODO: implement online status
-          connectedAt: conn.updatedAt, // When connection was accepted
-        };
-      })
+    // Extract friend IDs and fetch in one query
+    const friendIds = acceptedConnections.map(conn => 
+      conn.senderId === userId ? conn.receiverId : conn.senderId
     );
+
+    const friends = await User.find({ 
+      clerkId: { $in: friendIds } 
+    }).select('clerkId firstName lastName imageUrl role').lean();
+
+    // Create lookup map
+    const friendsMap = new Map(friends.map(friend => [friend.clerkId, friend]));
+
+    const friendsWithDetails = acceptedConnections.map((conn) => {
+      const friendId = conn.senderId === userId ? conn.receiverId : conn.senderId;
+      const friend = friendsMap.get(friendId);
+      
+      return {
+        id: friend?.clerkId || friendId,
+        name: `${friend?.firstName || ''} ${friend?.lastName || ''}`.trim() || 'Unknown User',
+        avatar: friend?.imageUrl,
+        title: friend?.role,
+        isOnline: false, // TODO: implement online status
+        connectedAt: conn.updatedAt, // When connection was accepted
+      };
+    });
 
     res.json(friendsWithDetails);
   } catch (error) {
