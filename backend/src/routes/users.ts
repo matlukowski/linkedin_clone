@@ -1,6 +1,8 @@
 import express from "express";
 import multer from "multer";
 import User from "../models/Users";
+import { getCachedUser, invalidateUserCache } from "../utils/userCache";
+import { createRateLimiter } from "../middleware/rateLimiter";
 
 const router = express.Router();
 
@@ -39,11 +41,11 @@ router.post("/", async (req, res) => {
   }
 });
 
-// GET / get user by Clerk ID
+// GET / get user by Clerk ID - CACHED & RATE LIMITED
 
-router.get("/:clerkId", async (req, res) => {
+router.get("/:clerkId", createRateLimiter(20, 60000), async (req, res) => {
   try {
-    const user = await User.findOne({ clerkId: req.params.clerkId });
+    const user = await getCachedUser(req.params.clerkId);
     if (!user) return res.status(404).json({ error: "user not found" });
     res.json(user);
   } catch (error) {
@@ -68,6 +70,10 @@ router.put(
       { new: true, runValidators: true }
     );
     if (!user) return res.status(404).json({ error: "User not found" });
+    
+    // Invalidate cache after update
+    invalidateUserCache(req.params.clerkId);
+    
     res.json(user);
   } catch (error) {
     res.status(400).json({ error });
@@ -106,6 +112,9 @@ router.post(
       return res.status(404).json({ error: "User not found" });
     }
 
+    // Invalidate cache after photo upload
+    invalidateUserCache(req.params.clerkId);
+
     res.json({ message: "Photo uploaded successfully", user });
   } catch (error) {
     console.error("Photo upload error:", error);
@@ -125,6 +134,9 @@ router.delete("/:clerkId/photo", async (req, res) => {
     if (!user) {
       return res.status(404).json({ error: "User not found" });
     }
+
+    // Invalidate cache after photo deletion
+    invalidateUserCache(req.params.clerkId);
 
     res.json({ message: "Photo deleted successfully", user });
   } catch (error) {

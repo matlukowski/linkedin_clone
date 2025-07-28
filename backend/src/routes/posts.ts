@@ -4,6 +4,8 @@ import Post from "../models/Post";
 import User, { IUser } from "../models/Users";
 import { requireAuth } from "../middleware/auth";
 import { clerkClient } from "@clerk/clerk-sdk-node";
+import { cache } from "../utils/cache";
+import { getCachedUser, getCachedUserId } from "../utils/userCache";
 
 const router = Router();
 
@@ -16,6 +18,18 @@ router.get("/", async (req, res) => {
   const limit = Math.min(parseInt(req.query.limit as string) || 10, 50); // Max 50 per page
   const skip = (page - 1) * limit;
 
+  // Cache key for this specific request
+  const cacheKey = `posts:page:${page}:limit:${limit}`;
+  const cachedResult = cache.get(cacheKey);
+  
+  if (cachedResult) {
+    return res.json({
+      ...cachedResult,
+      cached: true,
+      queryTime: Date.now() - startTime
+    });
+  }
+
   // Sprawdź czy użytkownik jest uwierzytelniony (opcjonalne dla tej ścieżki)
   let currentUserId: mongoose.Types.ObjectId | null = null;
   try {
@@ -24,9 +38,12 @@ router.get("/", async (req, res) => {
       const token = authHeader.replace("Bearer ", "");
       if (token) {
         const session = await clerkClient.verifyToken(token);
-        const user = await User.findOne({ clerkId: session.sub }).select("_id");
-        if (user) {
-          currentUserId = user._id as mongoose.Types.ObjectId;
+        if (session.sub) {
+          // Use cached user lookup
+          const userId = await getCachedUserId(session.sub);
+          if (userId) {
+            currentUserId = new mongoose.Types.ObjectId(userId);
+          }
         }
       }
     }
@@ -35,24 +52,43 @@ router.get("/", async (req, res) => {
   }
 
   try {
-    // Optymalizowane zapytanie z limitami i projekcją
-    const posts = await Post.find()
-      .select("content author likes image video createdAt") // Only needed fields
-      .populate("author", "firstName lastName imageUrl email") // Specific fields only
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .lean(); // Use lean() for better performance
+    // Get posts without populate first
+    const [posts, totalPosts] = await Promise.all([
+      Post.find()
+        .select("content author likes image video createdAt") // Only needed fields
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(), // Use lean() for better performance
+      
+      // Cache total count or use estimatedDocumentCount() for better performance
+      Post.estimatedDocumentCount()
+    ]);
 
-    // Get total count for pagination info (cache this in production)
-    const totalPosts = await Post.countDocuments();
+    // Get unique author IDs
+    const authorIds = [...new Set(posts.map(post => post.author.toString()))];
+    
+    // Batch fetch all authors in one query
+    const authors = await User.find({ 
+      _id: { $in: authorIds } 
+    }).select("firstName lastName imageUrl email").lean();
+    
+    // Create author lookup map
+    const authorsMap = new Map(authors.map(author => [author._id.toString(), author]));
+
     const totalPages = Math.ceil(totalPosts / limit);
 
-    // Formatuj dane dla frontendu
+    // Formatuj dane dla frontendu using author map
     const formattedPosts = posts
-      .filter((post) => post.author) // Filtruj posty bez autora
+      .filter((post) => post.author && authorsMap.has(post.author.toString()))
       .map((post) => {
-        const author = post.author as any;
+        const author = authorsMap.get(post.author.toString());
+        
+        // Safety check - this should never happen due to filter above
+        if (!author) {
+          console.warn(`Author not found for post ${post._id}`);
+          return null;
+        }
 
         return {
           _id: post._id,
@@ -66,7 +102,7 @@ router.get("/", async (req, res) => {
               ? post.likes.includes(currentUserId)
               : false,
           isOwner: currentUserId
-            ? post.author._id.equals(currentUserId)
+            ? post.author.toString() === currentUserId.toString()
             : false,
           author: {
             _id: author._id,
@@ -77,12 +113,13 @@ router.get("/", async (req, res) => {
             avatarUrl: author.imageUrl || null,
           },
         };
-      });
+      })
+      .filter(Boolean); // Remove any null entries
 
     const queryTime = Date.now() - startTime;
     console.log(`Posts query completed in ${queryTime}ms`);
 
-    res.json({
+    const result = {
       posts: formattedPosts,
       pagination: {
         currentPage: page,
@@ -92,7 +129,12 @@ router.get("/", async (req, res) => {
         hasPrevPage: page > 1,
       },
       queryTime, // Include for monitoring
-    });
+    };
+
+    // Cache the result for 2 minutes (posts don't change very frequently)
+    cache.set(cacheKey, result, 2 * 60 * 1000);
+
+    res.json(result);
   } catch (error) {
     console.error("Błąd podczas pobierania postów:", error);
     res.status(500).json({ error: "Błąd podczas pobierania postów" });
@@ -115,8 +157,8 @@ router.post("/", requireAuth, async (req, res) => {
         .json({ error: "Treść posta, zdjęcie lub wideo jest wymagane" });
     }
 
-    // Sprawdź czy użytkownik istnieje w naszej bazie
-    let user = await User.findOne({ clerkId: clerkUserId });
+    // Sprawdź czy użytkownik istnieje w naszej bazie - use cache
+    let user = await getCachedUser(clerkUserId);
 
     // Jeśli użytkownik nie istnieje, utwórz go na podstawie danych z Clerk
     if (!user) {
@@ -151,6 +193,10 @@ router.post("/", requireAuth, async (req, res) => {
 
     await newPost.save();
 
+    // Invalidate posts cache when new post is created
+    const cacheKeys = Array.from({ length: 10 }, (_, i) => `posts:page:${i + 1}:limit:10`);
+    cacheKeys.forEach(key => cache.delete(key));
+
     // Populuj dane autora i zwróć post
     const populatedPost = await Post.findById(newPost._id).populate(
       "author",
@@ -183,6 +229,12 @@ router.post("/", requireAuth, async (req, res) => {
       },
     };
 
+    // Emit WebSocket event for new post
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('new_post', formattedPost);
+    }
+
     res.status(201).json(formattedPost);
   } catch (error) {
     console.error("Błąd podczas tworzenia posta:", error);
@@ -200,8 +252,8 @@ router.post("/:id/like", requireAuth, async (req, res) => {
       return res.status(401).json({ error: "Brak ID użytkownika" });
     }
 
-    // Znajdź użytkownika w bazie
-    const user = await User.findOne({ clerkId: clerkUserId });
+    // Znajdź użytkownika w bazie - use cache
+    const user = await getCachedUser(clerkUserId);
     if (!user) {
       return res.status(404).json({ error: "Użytkownik nie znaleziony" });
     }
@@ -241,7 +293,7 @@ router.post("/:id/like", requireAuth, async (req, res) => {
   }
 });
 
-// Usuń post (wymaga uwierzytelnienia i tylko autor może usunąć)
+// Usuń post (wymaga uwierzytelnienia i tylko autor może usunąć) - OPTIMIZED
 router.delete("/:id", requireAuth, async (req, res) => {
   try {
     const postId = req.params.id;
@@ -251,29 +303,35 @@ router.delete("/:id", requireAuth, async (req, res) => {
       return res.status(401).json({ error: "Brak ID użytkownika" });
     }
 
-    // Znajdź użytkownika w bazie
-    const user = await User.findOne({ clerkId: clerkUserId });
-    if (!user) {
+    // Get cached user ID only (we don't need full user object)
+    const userId = await getCachedUserId(clerkUserId);
+    if (!userId) {
       return res.status(404).json({ error: "Użytkownik nie znaleziony" });
     }
 
-    // Znajdź post i sprawdź czy istnieje
-    const post = await Post.findById(postId);
-    if (!post) {
-      return res.status(404).json({ error: "Post nie znaleziony" });
+    // Find and delete in one operation if user is author
+    const deletedPost = await Post.findOneAndDelete({
+      _id: postId,
+      author: userId
+    });
+
+    if (!deletedPost) {
+      return res.status(404).json({ 
+        error: "Post nie znaleziony lub brak uprawnień do usunięcia" 
+      });
     }
 
-    // Sprawdź czy użytkownik jest autorem posta
-    if (!post.author.equals(user._id as mongoose.Types.ObjectId)) {
-      return res
-        .status(403)
-        .json({ error: "Nie masz uprawnień do usunięcia tego posta" });
+    // Invalidate relevant caches
+    const cacheKeys = Array.from({ length: 10 }, (_, i) => `posts:page:${i + 1}:limit:10`);
+    cacheKeys.forEach(key => cache.delete(key));
+
+    // Get app instance to emit WebSocket event
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('post_deleted', { postId, authorId: clerkUserId });
     }
 
-    // Usuń post
-    await Post.findByIdAndDelete(postId);
-
-    res.json({ message: "Post został usunięty" });
+    res.json({ message: "Post został usunięty", postId });
   } catch (error) {
     console.error("Błąd podczas usuwania posta:", error);
     res.status(500).json({ error: "Błąd podczas usuwania posta" });

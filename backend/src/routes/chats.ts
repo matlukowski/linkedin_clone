@@ -3,57 +3,85 @@ import Message from "../models/Message";
 import Conversation from "../models/Conversation";
 import User from "../models/Users";
 import Connection from "../models/Connection";
+import { cache } from "../utils/cache";
+import { getCachedUser } from "../utils/userCache";
+import { createRateLimiter } from "../middleware/rateLimiter";
 
 const router = express.Router();
 
-// Get all conversations for a user
-router.get("/conversations/:userId", async (req, res) => {
+// Get all conversations for a user - RATE LIMITED
+router.get("/conversations/:userId", createRateLimiter(10, 60000), async (req, res) => {
   try {
     const { userId } = req.params;
 
+    // Check cache first
+    const cacheKey = `conversations:${userId}`;
+    const cachedConversations = cache.get(cacheKey);
+    if (cachedConversations) {
+      return res.json(cachedConversations);
+    }
+
+    // First get conversations to know which users we need
     const conversations = await Conversation.find({
       participants: userId
     })
-    .populate('lastMessage', 'content timestamp')
     .sort({ lastMessageTimestamp: -1 })
     .lean();
 
+    // Get last message IDs that exist
+    const lastMessageIds = conversations
+      .map(conv => conv.lastMessage)
+      .filter(Boolean);
+
+    // Batch fetch last messages if any exist
+    const lastMessages = lastMessageIds.length > 0 
+      ? await Message.find({ 
+          _id: { $in: lastMessageIds }
+        }).select('content timestamp').lean()
+      : [];
+
+    // Create last messages lookup map
+    const lastMessagesMap = new Map(lastMessages.map(msg => [msg._id.toString(), msg]));
+
     // Get all other participant IDs for batch user lookup
-    const otherParticipantIds = conversations.map(conv => 
-      conv.participants.find(p => p !== userId)
-    ).filter(Boolean);
+    const otherParticipantIds = conversations
+      .map(conv => conv.participants.find(p => p !== userId))
+      .filter(Boolean);
 
-    const otherUsers = await User.find({ 
-      clerkId: { $in: otherParticipantIds } 
-    }).select('clerkId firstName lastName imageUrl role').lean();
+    // Execute remaining queries in parallel
+    const [otherUsers, unreadCounts] = await Promise.all([
+      // Get only relevant users
+      User.find({ 
+        clerkId: { $in: otherParticipantIds } 
+      }).select('clerkId firstName lastName imageUrl role').lean(),
 
-    // Create lookup map
-    const usersMap = new Map(otherUsers.map(user => [user.clerkId, user]));
-
-    // Get unread counts in batch
-    const conversationIds = conversations.map(conv => conv._id?.toString()).filter(Boolean);
-    const unreadCounts = await Message.aggregate([
-      {
-        $match: {
-          conversationId: { $in: conversationIds },
-          receiverId: userId,
-          isRead: false
+      // Get unread counts for this user's conversations only
+      Message.aggregate([
+        {
+          $match: {
+            conversationId: { $in: conversations.map(conv => conv._id) },
+            receiverId: userId,
+            isRead: false
+          }
+        },
+        {
+          $group: {
+            _id: "$conversationId",
+            count: { $sum: 1 }
+          }
         }
-      },
-      {
-        $group: {
-          _id: "$conversationId",
-          count: { $sum: 1 }
-        }
-      }
+      ])
     ]);
 
+    // Create lookup maps for better performance
+    const usersMap = new Map(otherUsers.map(user => [user.clerkId, user]));
     const unreadMap = new Map(unreadCounts.map(item => [item._id, item.count]));
 
     const conversationsWithDetails = conversations.map((conv) => {
       const otherParticipantId = conv.participants.find(p => p !== userId);
       const otherUser = otherParticipantId ? usersMap.get(otherParticipantId) : undefined;
       const unreadCount = unreadMap.get(conv._id?.toString()) || 0;
+      const lastMessage = conv.lastMessage ? lastMessagesMap.get(conv.lastMessage.toString()) : null;
 
       return {
         id: conv._id?.toString() || '',
@@ -64,11 +92,14 @@ router.get("/conversations/:userId", async (req, res) => {
           title: otherUser?.role,
           isOnline: false, // TODO: implement online status
         }],
-        lastMessage: conv.lastMessage,
+        lastMessage,
         unreadCount,
         isActive: false,
       };
     });
+
+    // Cache conversations for 1 minute (they change frequently)
+    cache.set(cacheKey, conversationsWithDetails, 60 * 1000);
 
     res.json(conversationsWithDetails);
   } catch (error) {
@@ -77,29 +108,60 @@ router.get("/conversations/:userId", async (req, res) => {
   }
 });
 
-// Get messages for a conversation
+// Get messages for a conversation - CACHED and OPTIMIZED
 router.get("/conversations/:conversationId/messages/:userId", async (req, res) => {
   try {
     const { userId, conversationId } = req.params;
+    const page = parseInt(req.query.page as string) || 1;
+    const limit = parseInt(req.query.limit as string) || 50;
+    const skip = (page - 1) * limit;
+
+    // Check cache for messages (for pagination)
+    const cacheKey = `messages:${conversationId}:page:${page}:limit:${limit}`;
+    const cachedMessages = cache.get(cacheKey);
+    
+    if (cachedMessages) {
+      // Still mark as read even if cached
+      Message.updateMany({
+        conversationId,
+        receiverId: userId,
+        isRead: false
+      }, {
+        isRead: true
+      }).exec(); // Don't await, run in background
+      
+      return res.json(cachedMessages);
+    }
 
     // Verify user is part of the conversation
-    const conversation = await Conversation.findById(conversationId);
+    const conversation = await Conversation.findById(conversationId).lean();
     if (!conversation || !conversation.participants.includes(userId)) {
       return res.status(403).json({ error: "Access denied" });
     }
 
+    // Get messages with pagination
     const messages = await Message.find({
       conversationId
-    }).sort({ timestamp: 1 });
+    })
+    .sort({ timestamp: -1 })
+    .skip(skip)
+    .limit(limit)
+    .lean();
 
-    // Mark messages as read
-    await Message.updateMany({
+    // Reverse for chronological order
+    messages.reverse();
+
+    // Cache messages for 2 minutes
+    cache.set(cacheKey, messages, 2 * 60 * 1000);
+
+    // Mark messages as read (in background)
+    Message.updateMany({
       conversationId,
       receiverId: userId,
       isRead: false
     }, {
       isRead: true
-    });
+    }).exec();
 
     res.json(messages);
   } catch (error) {
@@ -183,7 +245,7 @@ router.post("/conversations", async (req, res) => {
       await conversation.save();
     }
 
-    const otherUser = await User.findOne({ clerkId: participantId });
+    const otherUser = await getCachedUser(participantId);
 
     const conversationData = {
       id: conversation._id?.toString() || '',
@@ -206,10 +268,17 @@ router.post("/conversations", async (req, res) => {
   }
 });
 
-// Get connected users only (for starting new conversations)
+// Get connected users only (for starting new conversations) - CACHED
 router.get("/users/:userId", async (req, res) => {
   try {
     const { userId } = req.params;
+
+    // Check cache first
+    const cacheKey = `connected-users:${userId}`;
+    const cachedUsers = cache.get(cacheKey);
+    if (cachedUsers) {
+      return res.json(cachedUsers);
+    }
 
     // Get all accepted connections for this user
     const acceptedConnections = await Connection.find({
@@ -217,7 +286,7 @@ router.get("/users/:userId", async (req, res) => {
         { senderId: userId, status: 'accepted' },
         { receiverId: userId, status: 'accepted' }
       ]
-    });
+    }).lean();
 
     // Extract friend IDs
     const friendIds = acceptedConnections.map(conn => 
@@ -227,15 +296,18 @@ router.get("/users/:userId", async (req, res) => {
     // Get user details for friends
     const friends = await User.find({ 
       clerkId: { $in: friendIds }
-    }).select('clerkId firstName lastName imageUrl role');
+    }).select('clerkId firstName lastName imageUrl role').lean();
 
     const formattedUsers = friends.map(user => ({
       id: user.clerkId,
       name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Unknown User',
       avatar: user.imageUrl,
       title: user.role,
-      isOnline: false,
+      isOnline: false, // This will be updated via WebSocket
     }));
+
+    // Cache for 5 minutes (connections don't change frequently)
+    cache.set(cacheKey, formattedUsers, 5 * 60 * 1000);
 
     res.json(formattedUsers);
   } catch (error) {

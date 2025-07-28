@@ -46,7 +46,10 @@ const MessageSchema: Schema = new Schema(
   }
 );
 
-MessageSchema.index({ conversationId: 1, timestamp: -1 });
-MessageSchema.index({ senderId: 1, receiverId: 1 });
+// Compound indexes for optimal query performance
+MessageSchema.index({ conversationId: 1, timestamp: -1 }); // For getting messages in a conversation
+MessageSchema.index({ senderId: 1, receiverId: 1 }); // For direct message queries
+MessageSchema.index({ receiverId: 1, isRead: 1, conversationId: 1 }); // For unread message counts
+MessageSchema.index({ conversationId: 1, receiverId: 1, isRead: 1 }); // For marking messages as read
 
 export default mongoose.model<IMessage>("Message", MessageSchema);

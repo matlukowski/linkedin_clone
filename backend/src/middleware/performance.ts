@@ -17,10 +17,20 @@ const MAX_METRICS_STORED = 1000;
 // Track database queries
 let queryCount = 0;
 
-// Hook into Mongoose to count queries
+// Hook into Mongoose to count queries (only in development for debugging)
 const originalQuery = mongoose.Query.prototype.exec;
+let queryCountingEnabled = process.env.NODE_ENV !== 'production';
+
 mongoose.Query.prototype.exec = function () {
-  queryCount++;
+  if (queryCountingEnabled) {
+    queryCount++;
+    // Log detailed query info for debugging
+    if (process.env.NODE_ENV === 'development') {
+      const collection = this.getQuery ? JSON.stringify(this.getQuery()) : 'unknown';
+      const operation = (this as any).op || 'unknown';
+      console.log(`🔍 DB Query #${queryCount}: ${operation} on ${this.model?.collection?.name || 'unknown'} - ${collection}`);
+    }
+  }
   return originalQuery.call(this);
 };
 

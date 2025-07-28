@@ -1,28 +1,51 @@
 import React, { useState, useEffect } from "react";
-import { useUser } from '@clerk/clerk-react';
+import { useUser, useAuth } from '@clerk/clerk-react';
 import { useUserSync } from "../../hooks/useUserSync";
 import { connectionService } from "../../services/connectionService";
+import { ProfileViewService } from "../../services/profileViewService";
 import ProfileDetail from "./ProfileDetail";
 import ProfilePhotoModal from "./ProfilePhotoModal";
 import FriendsList from "./FriendsList";
 
 const ProfileSidebar: React.FC = () => {
   const { user } = useUser();
+  const { getToken } = useAuth();
   const { mongoUser, loading, error, refreshUser } = useUserSync();
   const [showProfile, setShowProfile] = useState(false);
   const [showPhotoModal, setShowPhotoModal] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
   const [friendsCount, setFriendsCount] = useState(0);
+  const [profileViewCount, setProfileViewCount] = useState(0);
 
   useEffect(() => {
-    const loadFriendsCount = async () => {
+    const loadData = async () => {
       if (user?.id) {
+        // Load friends count
         const friends = await connectionService.getFriends(user.id);
         setFriendsCount(friends.length);
+        
+        // Load profile view count
+        const viewCount = await ProfileViewService.getProfileViewCount(user.id);
+        setProfileViewCount(viewCount);
       }
     };
-    loadFriendsCount();
+    loadData();
   }, [user?.id]);
+
+  const handleProfileClick = async () => {
+    if (user?.id) {
+      // Record profile view (this is a self-view, but the backend will ignore it)
+      try {
+        const token = await getToken();
+        if (token) {
+          await ProfileViewService.recordProfileView(user.id, token);
+        }
+      } catch (error) {
+        console.error('Error recording profile view:', error);
+      }
+    }
+    setShowProfile(true);
+  };
 
   if (loading) {
     return (
@@ -70,7 +93,7 @@ const ProfileSidebar: React.FC = () => {
                 src={avatarUrl}
                 alt="Profil"
                 className="w-16 h-16 rounded-full border-4 border-white cursor-pointer hover:opacity-80 transition-opacity"
-                onClick={() => setShowProfile(true)}
+                onClick={handleProfileClick}
               />
               <button
                 onClick={(e) => {
@@ -104,7 +127,7 @@ const ProfileSidebar: React.FC = () => {
         <div className="border-t border-gray-200 py-3">
           <div className="flex justify-between items-center px-4 py-1 hover:bg-gray-50 cursor-pointer">
             <span className="text-sm text-gray-600">Wyświetlający profil</span>
-            <span className="text-sm font-semibold text-blue-600">25</span>
+            <span className="text-sm font-semibold text-blue-600">{profileViewCount}</span>
           </div>
           <div 
             className="flex justify-between items-center px-4 py-1 hover:bg-gray-50 cursor-pointer"
@@ -112,12 +135,6 @@ const ProfileSidebar: React.FC = () => {
           >
             <span className="text-sm text-gray-600">Kontakty w sieci</span>
             <span className="text-sm font-semibold text-blue-600">{friendsCount}</span>
-          </div>
-          <div className="flex justify-between items-center px-4 py-1 hover:bg-gray-50 cursor-pointer">
-            <span className="text-sm text-gray-600">
-              Wyświetlenia publikacji
-            </span>
-            <span className="text-sm font-semibold text-blue-600">159</span>
           </div>
         </div>
 

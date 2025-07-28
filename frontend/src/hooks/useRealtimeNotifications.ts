@@ -19,8 +19,8 @@ export const useRealtimeNotifications = () => {
       if (isVisible) {
         // When tab becomes visible, immediately update notifications
         updateAllNotifications();
-        // Start more frequent polling (every 2 seconds) when tab is active
-        interval = setInterval(updateAllNotifications, 2000);
+        // Start less frequent polling (every 30 seconds) when tab is active - reduced from 2s
+        interval = setInterval(updateAllNotifications, 30000);
       } else {
         // When tab is hidden, stop frequent polling
         clearInterval(interval);
@@ -49,8 +49,8 @@ export const useRealtimeNotifications = () => {
 
     const handleMouseMove = () => {
       const now = Date.now();
-      // Throttle to once per 3 seconds
-      if (now - lastUpdate > 3000) {
+      // Throttle to once per 30 seconds - reduced from 3s
+      if (now - lastUpdate > 30000) {
         clearTimeout(mouseTimeout);
         mouseTimeout = setTimeout(() => {
           updateAllNotifications();

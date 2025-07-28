@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import { useUser } from '@clerk/clerk-react';
 import { connectionService } from '../services/connectionService';
 import { chatService } from '../services/chatService';
+import { useWebSocket } from '../hooks/useWebSocket';
 
 interface NotificationCounts {
   messages: number;
@@ -27,6 +28,7 @@ interface NotificationProviderProps {
 
 export const NotificationProvider: React.FC<NotificationProviderProps> = ({ children }) => {
   const { user } = useUser();
+  const { socket, isConnected } = useWebSocket();
   const [counts, setCounts] = useState<NotificationCounts>({
     messages: 0,
     connections: 0,
@@ -78,12 +80,33 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({ chil
     setCounts(prev => ({ ...prev, connections: prev.connections + 1 }));
   };
 
+  // Setup WebSocket listeners for real-time notifications
+  useEffect(() => {
+    if (!isConnected || !user?.id) return;
+
+    // Listen for new message notifications
+    socket.on('new_message_notification', () => {
+      updateMessageNotifications();
+    });
+
+    // Listen for new post notifications (when implemented)
+    socket.on('new_post', () => {
+      // Could update post notifications here
+    });
+
+    return () => {
+      socket.off('new_message_notification');
+      socket.off('new_post');
+    };
+  }, [isConnected, user?.id, socket]);
+
+  // Initial load - only once when user logs in
   useEffect(() => {
     if (user?.id) {
       updateAllNotifications();
       
-      // Base polling every 10 seconds (will be overridden by real-time hook)
-      const interval = setInterval(updateAllNotifications, 10000);
+      // Much less frequent polling as fallback (every 5 minutes)
+      const interval = setInterval(updateAllNotifications, 5 * 60 * 1000);
       
       return () => clearInterval(interval);
     }

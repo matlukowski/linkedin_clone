@@ -9,8 +9,8 @@ const Navbar: React.FC = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { counts, clearMessageNotifications, clearConnectionNotifications } = useNotifications();
   
-  // Enable real-time notifications
-  useRealtimeNotifications();
+  // Enable real-time notifications - TEMPORARILY DISABLED to fix polling spam
+  // useRealtimeNotifications();
 
   return (
     <nav className="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-50 h-16">

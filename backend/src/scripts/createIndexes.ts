@@ -5,9 +5,10 @@ import connectDB from '../config/database';
 import Post from '../models/Post';
 import User from '../models/Users';
 import Connection from '../models/Connection';
-import Experience from '../models/Experience';
+import { Experience } from '../models/Experience';
 import Message from '../models/Message';
 import Conversation from '../models/Conversation';
+import ProfileView from '../models/ProfileView';
 
 const createOptimalIndexes = async () => {
   try {
@@ -59,9 +60,17 @@ const createOptimalIndexes = async () => {
     await db?.collection('conversations').createIndex({ lastMessageTimestamp: -1 });
     console.log('✅ Conversation indexes created');
     
+    // ProfileViews collection indexes
+    console.log('Creating ProfileView indexes...');
+    await db?.collection('profileviews').createIndex({ viewerId: 1 });
+    await db?.collection('profileviews').createIndex({ profileOwnerId: 1 });
+    await db?.collection('profileviews').createIndex({ profileOwnerId: 1, viewedAt: -1 });
+    await db?.collection('profileviews').createIndex({ viewerId: 1, profileOwnerId: 1 }, { unique: true });
+    console.log('✅ ProfileView indexes created');
+    
     // List all indexes for verification
     console.log('\n📋 Verifying indexes:');
-    const collections = ['posts', 'users', 'userconnections', 'experiences', 'messages', 'conversations'];
+    const collections = ['posts', 'users', 'userconnections', 'experiences', 'messages', 'conversations', 'profileviews'];
     
     for (const collectionName of collections) {
       const collection = db?.collection(collectionName);
@@ -79,6 +88,7 @@ const createOptimalIndexes = async () => {
     console.log('  • Improved chat message retrieval');
     console.log('  • Better experience filtering by user');
     console.log('  • Faster user authentication queries');
+    console.log('  • Efficient profile view tracking and counting');
     
   } catch (error) {
     console.error('❌ Error creating indexes:', error);
