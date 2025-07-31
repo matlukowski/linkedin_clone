@@ -12,6 +12,7 @@ import chatRoutes from "./routes/chats";
 import connectionRoutes from "./routes/connections";
 import metricsRoutes from "./routes/metrics";
 import profileViewRoutes from "./routes/profileViews";
+import jobRoutes from "./routes/jobs";
 
 dotenv.config();
 
@@ -32,6 +33,7 @@ app.use("/api/chats", chatRoutes);
 app.use("/api/connections", connectionRoutes);
 app.use("/api/metrics", metricsRoutes); // Performance metrics endpoint
 app.use("/api/profile-views", profileViewRoutes); // Profile views tracking
+app.use("/api/jobs", jobRoutes); // Job postings
 
 // Health check
 app.get("/health", (req, res) => {

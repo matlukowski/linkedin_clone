@@ -14,6 +14,7 @@ import ProfileSidebar from "./components/profile/ProfileSidebar";
 import NewsWidget from "./components/news/NewsWidget";
 import { ChatWindow, ConversationList, UsersList } from "./components/chat";
 import { NetworkPage } from "./components/network";
+import JobsPage from "./components/jobs/JobsPage";
 import type { Message, ChatConversation, ChatState, ChatUser } from "./types/chat";
 import { chatService } from "./services/chatService";
 import { NotificationProvider } from "./contexts/NotificationContext";
@@ -88,12 +89,7 @@ const Login = () => (
 
 const Network = () => <NetworkPage />;
 
-const Jobs = () => (
-  <div className="p-8">
-    <h1 className="text-2xl font-bold">Praca</h1>
-    <p>Znajdź swoją wymarzoną pracę</p>
-  </div>
-);
+const Jobs = () => <JobsPage />;
 
 const Messages = () => {
   const { user } = useUser();

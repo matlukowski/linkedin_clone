@@ -1,5 +1,9 @@
 import mongoose from 'mongoose';
+import dotenv from 'dotenv';
 import connectDB from '../config/database';
+
+// Load environment variables
+dotenv.config();
 
 // Import models to ensure schemas are registered
 import Post from '../models/Post';
@@ -9,6 +13,7 @@ import { Experience } from '../models/Experience';
 import Message from '../models/Message';
 import Conversation from '../models/Conversation';
 import ProfileView from '../models/ProfileView';
+import Job from '../models/Job';
 
 const createOptimalIndexes = async () => {
   try {
@@ -71,9 +76,29 @@ const createOptimalIndexes = async () => {
     await db?.collection('profileviews').createIndex({ viewerId: 1, profileOwnerId: 1 }, { unique: true });
     console.log('✅ ProfileView indexes created');
     
+    // Jobs collection indexes - OPTIMIZED
+    console.log('Creating Job indexes...');
+    await db?.collection('jobs').createIndex({ isActive: 1, createdAt: -1 }); // Main listing
+    await db?.collection('jobs').createIndex({ authorId: 1, createdAt: -1 }); // User's jobs
+    await db?.collection('jobs').createIndex({ employmentType: 1, isActive: 1 }); // Filter by type
+    await db?.collection('jobs').createIndex({ workplaceType: 1, isActive: 1 }); // Filter by workplace
+    await db?.collection('jobs').createIndex({ location: 1, isActive: 1 }); // Filter by location
+    await db?.collection('jobs').createIndex({ experienceLevel: 1, isActive: 1 }); // Filter by level
+    await db?.collection('jobs').createIndex({ skills: 1, isActive: 1 }); // Filter by skills
+    await db?.collection('jobs').createIndex({ applications: 1 }); // User applications
+    await db?.collection('jobs').createIndex({ expiresAt: 1 }); // Expiration cleanup
+    // Text search index for jobs
+    await db?.collection('jobs').createIndex({ 
+      title: 'text', 
+      company: 'text', 
+      description: 'text', 
+      location: 'text' 
+    });
+    console.log('✅ Job indexes created');
+    
     // List all indexes for verification
     console.log('\n📋 Verifying indexes:');
-    const collections = ['posts', 'users', 'userconnections', 'experiences', 'messages', 'conversations', 'profileviews'];
+    const collections = ['posts', 'users', 'userconnections', 'experiences', 'messages', 'conversations', 'profileviews', 'jobs'];
     
     for (const collectionName of collections) {
       const collection = db?.collection(collectionName);
