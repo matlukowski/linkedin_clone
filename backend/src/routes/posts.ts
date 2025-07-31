@@ -52,8 +52,8 @@ router.get("/", async (req, res) => {
   }
 
   try {
-    // Get posts without populate first
-    const [posts, totalPosts] = await Promise.all([
+    // Get posts without populate first - simplified approach due to TypeScript issues
+    const [posts, totalCount] = await Promise.all([
       Post.find()
         .select("content author likes image video createdAt") // Only needed fields
         .sort({ createdAt: -1 })
@@ -76,9 +76,7 @@ router.get("/", async (req, res) => {
     // Create author lookup map
     const authorsMap = new Map(authors.map(author => [author._id.toString(), author]));
 
-    const totalPages = Math.ceil(totalPosts / limit);
-
-    // Formatuj dane dla frontendu using author map
+    // Format data for frontend using author map
     const formattedPosts = posts
       .filter((post) => post.author && authorsMap.has(post.author.toString()))
       .map((post) => {
@@ -116,6 +114,8 @@ router.get("/", async (req, res) => {
       })
       .filter(Boolean); // Remove any null entries
 
+    const totalPages = Math.ceil(totalCount / limit);
+
     const queryTime = Date.now() - startTime;
     console.log(`Posts query completed in ${queryTime}ms`);
 
@@ -124,7 +124,7 @@ router.get("/", async (req, res) => {
       pagination: {
         currentPage: page,
         totalPages,
-        totalPosts,
+        totalPosts: totalCount,
         hasNextPage: page < totalPages,
         hasPrevPage: page > 1,
       },

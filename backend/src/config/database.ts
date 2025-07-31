@@ -36,13 +36,20 @@ const connectDB = async (): Promise<mongoose.Connection> => {
   if (!cached.promise) {
     console.log("🔄 Nawiązuję nowe połączenie z MongoDB...");
 
-    // Opcje połączenia - Twoje obecne + kilka dodatkowych
+    // Opcje połączenia - OPTIMIZED dla lepszej wydajności
     const options = {
       serverSelectionTimeoutMS: 5000, // Timeout po 5 sekundach
       socketTimeoutMS: 45000, // Timeout socketu
-      maxPoolSize: 10, // Maksymalna liczba połączeń w puli
+      maxPoolSize: 20, // Zwiększona liczba połączeń w puli
+      minPoolSize: 5, // Minimum połączeń zawsze dostępnych
+      maxIdleTimeMS: 30000, // Maksymalny czas nieaktywności połączenia
       bufferCommands: false, // Wyłącz buforowanie komend
-      // bufferMaxEntries usunięte - nie jest już obsługiwane w nowszych wersjach
+      // bufferMaxEntries removed - not supported in newer versions
+      compressors: ['snappy', 'zlib'] as ("snappy" | "zlib" | "none" | "zstd")[],
+      readPreference: 'secondaryPreferred' as const, // Czytanie z secondary jeśli dostępne
+      retryWrites: true, // Automatyczne ponowienie zapisu
+      retryReads: true, // Automatyczne ponowienie odczytu
+      writeConcern: { w: 'majority' as const, j: true }, // Bezpieczny zapis
     };
 
     cached.promise = mongoose

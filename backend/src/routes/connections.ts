@@ -4,18 +4,18 @@ import User from "../models/Users";
 
 const router = express.Router();
 
-// Get all users that current user can invite (not connected yet)
+// Get all users that current user can invite (not connected yet) - OPTIMIZED
 router.get("/potential/:userId", async (req, res) => {
   try {
     const { userId } = req.params;
 
-    // Get all existing connections for this user
+    // Get all existing connections for this user - optimized with lean()
     const existingConnections = await Connection.find({
       $or: [
         { senderId: userId },
         { receiverId: userId }
       ]
-    });
+    }).select('senderId receiverId').lean();
 
     // Extract user IDs that are already connected or have pending invitations
     const connectedUserIds = new Set([userId]); // Include self
@@ -24,10 +24,13 @@ router.get("/potential/:userId", async (req, res) => {
       connectedUserIds.add(conn.receiverId);
     });
 
-    // Find all users excluding already connected ones
+    // Find all users excluding already connected ones - with optimized query
     const potentialConnections = await User.find({
       clerkId: { $nin: Array.from(connectedUserIds) }
-    }).select('clerkId firstName lastName imageUrl role');
+    })
+    .select('clerkId firstName lastName imageUrl role')
+    .limit(50) // Limit for better performance
+    .lean();
 
     const formattedUsers = potentialConnections.map(user => ({
       id: user.clerkId,

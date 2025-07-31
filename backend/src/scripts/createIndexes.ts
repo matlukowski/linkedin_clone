@@ -20,17 +20,20 @@ const createOptimalIndexes = async () => {
     // Get database instance
     const db = mongoose.connection.db;
     
-    // Posts collection indexes
+    // Posts collection indexes - OPTIMIZED
     console.log('Creating Post indexes...');
-    await db?.collection('posts').createIndex({ author: 1 });
-    await db?.collection('posts').createIndex({ createdAt: -1 });
-    await db?.collection('posts').createIndex({ author: 1, createdAt: -1 });
+    await db?.collection('posts').createIndex({ createdAt: -1 }); // Main sorting index
+    await db?.collection('posts').createIndex({ author: 1, createdAt: -1 }); // User posts
+    await db?.collection('posts').createIndex({ 'likes': 1 }); // For like operations
+    await db?.collection('posts').createIndex({ author: 1, 'likes': 1 }); // User likes lookup
     console.log('✅ Post indexes created');
     
-    // Users collection indexes
+    // Users collection indexes - OPTIMIZED
     console.log('Creating User indexes...');
     await db?.collection('users').createIndex({ clerkId: 1 }, { unique: true });
     await db?.collection('users').createIndex({ email: 1 }, { unique: true });
+    await db?.collection('users').createIndex({ firstName: 1, lastName: 1 }); // Name searches
+    await db?.collection('users').createIndex({ role: 1 }); // Role filtering
     console.log('✅ User indexes created');
     
     // Connections collection indexes

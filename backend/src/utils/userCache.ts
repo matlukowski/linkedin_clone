@@ -1,7 +1,7 @@
 import { cache } from './cache';
 import User, { IUser } from '../models/Users';
 
-// Cache user data for frequent lookups
+// Cache user data for frequent lookups - OPTIMIZED
 export const getCachedUser = async (clerkId: string): Promise<IUser | null> => {
   const cacheKey = `user:${clerkId}`;
   
@@ -11,11 +11,14 @@ export const getCachedUser = async (clerkId: string): Promise<IUser | null> => {
     return user;
   }
 
-  // If not in cache, fetch from database
-  user = await User.findOne({ clerkId }).lean();
+  // If not in cache, fetch from database with specific fields only
+  user = await User.findOne({ clerkId })
+    .select('_id clerkId firstName lastName email imageUrl role createdAt updatedAt')
+    .lean();
+    
   if (user) {
-    // Cache for 10 minutes
-    cache.set(cacheKey, user, 10 * 60 * 1000);
+    // Cache for 15 minutes (longer cache for user data)
+    cache.set(cacheKey, user, 15 * 60 * 1000);
   }
 
   return user;
@@ -44,4 +47,36 @@ export const getCachedUserId = async (clerkId: string): Promise<string | null> =
 export const invalidateUserCache = (clerkId: string) => {
   cache.delete(`user:${clerkId}`);
   cache.delete(`userId:${clerkId}`);
+};
+
+// BATCH OPERATIONS for better performance
+export const getCachedUsersBatch = async (clerkIds: string[]): Promise<{ [key: string]: IUser }> => {
+  const result: { [key: string]: IUser } = {};
+  const uncachedIds: string[] = [];
+
+  // Check cache for all users first
+  for (const clerkId of clerkIds) {
+    const cacheKey = `user:${clerkId}`;
+    const cachedUser = cache.get(cacheKey);
+    if (cachedUser) {
+      result[clerkId] = cachedUser;
+    } else {
+      uncachedIds.push(clerkId);
+    }
+  }
+
+  // Fetch uncached users in single query
+  if (uncachedIds.length > 0) {
+    const users = await User.find({ clerkId: { $in: uncachedIds } })
+      .select('_id clerkId firstName lastName email imageUrl role createdAt updatedAt')
+      .lean();
+
+    for (const user of users) {
+      const cacheKey = `user:${user.clerkId}`;
+      cache.set(cacheKey, user, 15 * 60 * 1000);
+      result[user.clerkId] = user;
+    }
+  }
+
+  return result;
 };
