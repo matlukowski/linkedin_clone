@@ -38,18 +38,18 @@ const connectDB = async (): Promise<mongoose.Connection> => {
 
     // Opcje połączenia - OPTIMIZED dla lepszej wydajności
     const options = {
-      serverSelectionTimeoutMS: 5000, // Timeout po 5 sekundach
-      socketTimeoutMS: 45000, // Timeout socketu
-      maxPoolSize: 20, // Zwiększona liczba połączeń w puli
-      minPoolSize: 5, // Minimum połączeń zawsze dostępnych
+      serverSelectionTimeoutMS: 10000, // Zwiększony timeout do 10 sekund
+      socketTimeoutMS: 60000, // Zwiększony timeout socketu do 60 sekund
+      connectTimeoutMS: 30000, // Timeout nawiązywania połączenia
+      maxPoolSize: 10, // Zmniejszona liczba połączeń w puli
+      minPoolSize: 2, // Minimum połączeń zawsze dostępnych
       maxIdleTimeMS: 30000, // Maksymalny czas nieaktywności połączenia
       bufferCommands: false, // Wyłącz buforowanie komend
-      // bufferMaxEntries removed - not supported in newer versions
       compressors: ['snappy', 'zlib'] as ("snappy" | "zlib" | "none" | "zstd")[],
-      readPreference: 'secondaryPreferred' as const, // Czytanie z secondary jeśli dostępne
+      readPreference: 'primary' as const, // Zawsze czytaj z primary dla spójności
       retryWrites: true, // Automatyczne ponowienie zapisu
       retryReads: true, // Automatyczne ponowienie odczytu
-      writeConcern: { w: 'majority' as const, j: true }, // Bezpieczny zapis
+      writeConcern: { w: 'majority' as const, j: true, wtimeout: 10000 }, // Bezpieczny zapis z timeout
     };
 
     cached.promise = mongoose
